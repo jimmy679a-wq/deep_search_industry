@@ -20,7 +20,6 @@ const renderedContent = computed(() => {
 
 <style scoped>
 .markdown-report {
-  padding: 24px;
-  line-height: 1.8;
+  padding: 0 0 40px;
 }
 </style>

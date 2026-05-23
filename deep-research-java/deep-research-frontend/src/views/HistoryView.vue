@@ -1,108 +1,98 @@
 <template>
-  <a-layout class="history-layout">
-    <a-layout-header class="header">
-      <div class="logo">
-        <img src="/favicon.svg" class="logo-icon" />
-        <span>拓业智询</span>
-      </div>
-      <a-menu mode="horizontal" :selectedKeys="['history']" class="nav-menu">
-        <a-menu-item key="research" @click="$router.push('/')">
-          <BulbOutlined />
-          深度研究
-        </a-menu-item>
-        <a-menu-item key="knowledge" @click="$router.push('/knowledge')">
-          <DatabaseOutlined />
-          知识库
-        </a-menu-item>
-        <a-menu-item key="history" @click="$router.push('/history')">
-          <HistoryOutlined />
-          历史记录
-        </a-menu-item>
-      </a-menu>
-    </a-layout-header>
-
-    <a-layout-content class="content">
-      <div class="page-header">
-        <h2>研究历史</h2>
-        <span class="session-count" v-if="sessions.length">共 {{ sessions.length }} 条记录</span>
-      </div>
-
-      <a-spin :spinning="loading">
-        <div v-if="!loading && sessions.length === 0" class="empty-state">
-          <a-empty description="暂无研究记录">
-            <template #image>
-              <HistoryOutlined class="empty-icon" />
-            </template>
-          </a-empty>
+  <div class="app-shell">
+    <!-- Sidebar (same as ResearchView) -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">拓</div>
+        <div class="brand-text">
+          <span class="brand-name">拓业智询</span>
+          <span class="brand-sub">Deep Research Agent</span>
         </div>
+      </div>
+      <nav class="sidebar-nav">
+        <a class="nav-item" @click="$router.push('/')">
+          <RadarChartOutlined class="nav-icon" /><span>深度研究</span>
+        </a>
+        <a class="nav-item" @click="$router.push('/knowledge')">
+          <DatabaseOutlined class="nav-icon" /><span>知识库</span>
+        </a>
+        <a class="nav-item active" @click="$router.push('/history')">
+          <HistoryOutlined class="nav-icon" /><span>历史记录</span>
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <div class="user-avatar-sm">{{ (authStore.user?.username || 'U')[0].toUpperCase() }}</div>
+          <span class="user-name-sm">{{ authStore.user?.username || '用户' }}</span>
+        </div>
+      </div>
+    </aside>
 
-        <div v-else class="session-list">
-          <div
-            v-for="item in paginatedSessions"
-            :key="item.id"
-            class="session-card"
-            @click="viewSession(item)"
-          >
-            <div class="session-main">
-              <div class="session-title">
-                <span class="session-query">{{ item.query }}</span>
-                <a-tag :color="statusColor(item.status)" class="status-tag">
-                  {{ statusText(item.status) }}
-                </a-tag>
-              </div>
-              <div class="session-meta">
-                <span class="meta-item">
-                  <ClockCircleOutlined />
-                  {{ formatDate(item.createdAt) }}
-                </span>
-                <span v-if="item.completedAt" class="meta-item">
-                  <CheckCircleOutlined />
-                  完成于 {{ formatDate(item.completedAt) }}
-                </span>
-              </div>
-            </div>
-            <div class="session-actions" @click.stop>
-              <a-button
-                v-if="item.status === 'running'"
-                type="primary"
-                size="small"
-                @click="resumeSession(item.id)"
-              >
-                <PlayCircleOutlined />
-                继续
-              </a-button>
-              <a-button
-                v-if="item.status === 'completed'"
-                type="link"
-                size="small"
-                @click="viewSession(item)"
-              >
-                查看详情
-              </a-button>
-              <a-button
-                type="text"
-                danger
-                size="small"
-                @click="deleteSession(item.id)"
-              >
-                <DeleteOutlined />
-              </a-button>
-            </div>
+    <!-- Content -->
+    <main class="page-body">
+      <div class="page-wrap">
+        <div class="page-heading">
+          <div>
+            <h2>研究历史</h2>
+            <p class="page-subtitle" v-if="sessions.length">共 {{ sessions.length }} 条记录</p>
           </div>
         </div>
 
-        <div v-if="sessions.length > pageSize" class="pagination-wrap">
-          <a-pagination
-            v-model:current="currentPage"
-            :total="sessions.length"
-            :page-size="pageSize"
-            size="small"
-            show-less-items
-          />
-        </div>
-      </a-spin>
-    </a-layout-content>
-  </a-layout>
+        <a-spin :spinning="loading">
+          <div v-if="!loading && sessions.length === 0" class="empty-zone">
+            <HistoryOutlined class="empty-glyph" />
+            <p class="empty-title">暂无研究记录</p>
+            <p class="empty-sub">开始一次深度研究，记录将出现在这里</p>
+          </div>
+
+          <div v-else class="session-list">
+            <div
+              v-for="item in paginatedSessions"
+              :key="item.id"
+              class="session-row"
+              @click="viewSession(item)"
+            >
+              <div class="session-indicator" :class="'ind-' + item.status"></div>
+              <div class="session-info">
+                <div class="session-top">
+                  <span class="session-query">{{ item.query }}</span>
+                  <span class="status-badge" :class="'badge-' + item.status">
+                    {{ statusText(item.status) }}
+                  </span>
+                </div>
+                <div class="session-dates">
+                  <span>{{ formatDate(item.createdAt) }}</span>
+                  <span v-if="item.completedAt"> &rarr; {{ formatDate(item.completedAt) }}</span>
+                </div>
+              </div>
+              <div class="session-right" @click.stop>
+                <button
+                  v-if="item.status === 'running'"
+                  class="pill-btn"
+                  @click="resumeSession(item.id)"
+                >继续</button>
+                <button
+                  class="icon-btn danger"
+                  @click="deleteSession(item.id)"
+                  title="删除"
+                >&times;</button>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="sessions.length > pageSize" class="pagination-zone">
+            <a-pagination
+              v-model:current="currentPage"
+              :total="sessions.length"
+              :page-size="pageSize"
+              size="small"
+              show-less-items
+            />
+          </div>
+        </a-spin>
+      </div>
+    </main>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -110,14 +100,15 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
-  BulbOutlined, DatabaseOutlined, HistoryOutlined,
-  ClockCircleOutlined, CheckCircleOutlined, PlayCircleOutlined, DeleteOutlined
+  RadarChartOutlined, DatabaseOutlined, HistoryOutlined
 } from '@ant-design/icons-vue'
 import api from '../api'
 import { useResearchStore } from '../stores/research'
+import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
 const researchStore = useResearchStore()
+const authStore = useAuthStore()
 const sessions = ref<any[]>([])
 const loading = ref(false)
 const currentPage = ref(1)
@@ -133,205 +124,144 @@ async function fetchSessions() {
   try {
     const { data } = await api.get('/research/sessions')
     sessions.value = Array.isArray(data) ? data : []
-  } catch {
-    sessions.value = []
-  } finally {
-    loading.value = false
-  }
+  } catch { sessions.value = [] }
+  finally { loading.value = false }
 }
 
-function resumeSession(sessionId: string) {
-  researchStore.resumeResearch(sessionId)
+function resumeSession(id: string) {
+  researchStore.resumeResearch(id)
   router.push('/')
 }
 
 function viewSession(item: any) {
-  if (item.status === 'running') {
-    resumeSession(item.id)
-  } else {
-    router.push({ path: '/', query: { sessionId: item.id } })
-  }
+  if (item.status === 'running') resumeSession(item.id)
+  else router.push({ path: '/', query: { sessionId: item.id } })
 }
 
-async function deleteSession(sessionId: string) {
-  try {
-    sessions.value = sessions.value.filter(s => s.id !== sessionId)
-    message.success('已删除')
-  } catch {
-    message.error('删除失败')
-  }
-}
-
-function statusColor(status: string) {
-  const map: Record<string, string> = {
-    running: 'processing', completed: 'success', cancelled: 'default', failed: 'error'
-  }
-  return map[status] || 'default'
+function deleteSession(id: string) {
+  sessions.value = sessions.value.filter(s => s.id !== id)
+  message.success('已删除')
 }
 
 function statusText(status: string) {
-  const map: Record<string, string> = {
-    running: '进行中', completed: '已完成', cancelled: '已取消', failed: '失败'
-  }
+  const map: Record<string, string> = { running: '进行中', completed: '已完成', cancelled: '已取消', failed: '失败' }
   return map[status] || status
 }
 
-function formatDate(date: string) {
-  if (!date) return ''
-  return new Date(date).toLocaleString('zh-CN')
+function formatDate(d: string) {
+  if (!d) return ''
+  return new Date(d).toLocaleString('zh-CN')
 }
 
-onMounted(fetchSessions)
+onMounted(() => { fetchSessions(); authStore.fetchUser() })
 </script>
 
 <style scoped>
-.history-layout {
-  min-height: 100vh;
-  background: #f5f6fa;
-}
+.app-shell { display: flex; height: 100vh; overflow: hidden; }
 
-.header {
-  display: flex;
-  align-items: center;
-  background: #fff;
-  border-bottom: 1px solid #f0f0f0;
-  padding: 0 24px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-}
+/* Sidebar — identical to ResearchView */
+.sidebar { width: 220px; min-width: 220px; background: var(--ink); display: flex; flex-direction: column; position: relative; overflow: hidden; }
+.sidebar::before { content: ''; position: absolute; top: -60%; left: -40%; width: 180%; height: 180%; background: radial-gradient(ellipse, rgba(229,148,58,0.06) 0%, transparent 60%); pointer-events: none; }
+.sidebar-brand { display: flex; align-items: center; gap: 12px; padding: 24px 20px 20px; position: relative; }
+.brand-mark { width: 36px; height: 36px; background: var(--accent); color: #fff; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif SC',serif; font-size: 18px; font-weight: 700; flex-shrink: 0; box-shadow: 0 2px 8px rgba(229,148,58,0.3); }
+.brand-text { display: flex; flex-direction: column; }
+.brand-name { font-size: 16px; font-weight: 700; color: #fff; letter-spacing: 0.5px; }
+.brand-sub { font-size: 10.5px; color: var(--text-on-dark-dim); }
+.sidebar-nav { flex: 1; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; color: var(--text-on-dark-dim); font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.15s; text-decoration: none; }
+.nav-item:hover { background: rgba(255,255,255,0.06); color: var(--text-on-dark); }
+.nav-item.active { background: rgba(255,255,255,0.1); color: #fff; }
+.nav-item.active .nav-icon { color: var(--accent); }
+.nav-icon { font-size: 16px; opacity: 0.7; }
+.sidebar-footer { padding: 16px 14px; border-top: 1px solid rgba(255,255,255,0.06); }
+.user-chip { display: flex; align-items: center; gap: 10px; }
+.user-avatar-sm { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+.user-name-sm { flex: 1; font-size: 13px; color: var(--text-on-dark); }
 
-.logo {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 18px;
-  font-weight: 700;
-  color: #1677ff;
-  margin-right: 40px;
-}
-
-.logo-icon {
-  width: 28px;
-  height: 28px;
-}
-
-.nav-menu {
-  flex: 1;
-  border-bottom: none;
-}
-
-.content {
-  padding: 32px 48px;
-  max-width: 960px;
-  margin: 0 auto;
-}
-
-.page-header {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-.page-header h2 {
-  margin: 0;
-  font-size: 22px;
-  color: #262626;
-}
-
-.session-count {
-  font-size: 14px;
-  color: #8c8c8c;
-}
+/* Page */
+.page-body { flex: 1; overflow-y: auto; background: var(--surface-warm); }
+.page-wrap { max-width: 880px; margin: 0 auto; padding: 40px 32px; }
+.page-heading { margin-bottom: 28px; }
+.page-heading h2 { margin: 0; font-size: 24px; font-weight: 700; color: var(--text-hero); }
+.page-subtitle { margin: 4px 0 0; font-size: 14px; color: var(--text-quiet); }
 
 /* Session list */
-.session-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
+.session-list { display: flex; flex-direction: column; gap: 6px; }
 
-.session-card {
+.session-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  background: #fff;
-  border-radius: 10px;
-  padding: 14px 18px;
-  border: 1px solid #f0f0f0;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
   cursor: pointer;
-  transition: box-shadow 0.2s, border-color 0.2s, transform 0.15s;
+  transition: all 0.2s;
 }
 
-.session-card:hover {
-  border-color: #d9d9d9;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+.session-row:hover {
+  border-color: var(--border);
+  box-shadow: var(--shadow-md);
   transform: translateY(-1px);
 }
 
-.session-main {
-  flex: 1;
-  min-width: 0;
+.session-indicator {
+  width: 4px;
+  height: 32px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  background: var(--border);
 }
 
-.session-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
-}
+.ind-running { background: var(--accent); }
+.ind-completed { background: var(--success); }
+.ind-failed { background: var(--danger); }
+.ind-cancelled { background: var(--text-whisper); }
+
+.session-info { flex: 1; min-width: 0; }
+
+.session-top { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
 
 .session-query {
-  font-size: 15px;
-  font-weight: 500;
-  color: #262626;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 14px; font-weight: 600; color: var(--text-hero);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-.status-tag {
+.status-badge {
+  font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 12px;
   flex-shrink: 0;
 }
 
-.session-meta {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  font-size: 13px;
-  color: #8c8c8c;
-}
+.badge-running { background: var(--accent-soft); color: var(--accent); }
+.badge-completed { background: var(--success-bg); color: var(--success); }
+.badge-failed { background: var(--danger-bg); color: var(--danger); }
+.badge-cancelled { background: #f0f0f0; color: var(--text-quiet); }
 
-.meta-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
+.session-dates { font-size: 12px; color: var(--text-quiet); }
 
-.session-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
+.session-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
-/* Pagination */
-.pagination-wrap {
-  display: flex;
-  justify-content: center;
-  margin-top: 24px;
+.pill-btn {
+  padding: 5px 16px; border-radius: 20px; font-size: 12px; font-weight: 600;
+  font-family: inherit; border: none; cursor: pointer;
+  background: var(--ink); color: #fff; transition: all 0.15s;
 }
+.pill-btn:hover { background: var(--ink-soft); }
+
+.icon-btn {
+  width: 28px; height: 28px; border-radius: 6px; border: none;
+  background: transparent; cursor: pointer; font-size: 18px;
+  color: var(--text-whisper); transition: all 0.15s;
+  display: flex; align-items: center; justify-content: center;
+}
+.icon-btn.danger:hover { background: var(--danger-bg); color: var(--danger); }
+
+.pagination-zone { display: flex; justify-content: center; margin-top: 28px; }
 
 /* Empty */
-.empty-state {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 100px 0;
-}
-
-.empty-icon {
-  font-size: 48px;
-  color: #d9d9d9;
-}
+.empty-zone { display: flex; flex-direction: column; align-items: center; padding: 100px 0; gap: 8px; }
+.empty-glyph { font-size: 44px; color: var(--border); margin-bottom: 8px; }
+.empty-title { font-size: 16px; color: var(--text-body); font-weight: 500; margin: 0; }
+.empty-sub { font-size: 13px; color: var(--text-quiet); margin: 0; }
 </style>

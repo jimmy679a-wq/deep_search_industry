@@ -9,7 +9,9 @@ import java.util.Date;
 
 public class JwtUtil {
 
-    private static final String SECRET = "DeepResearchAgentSecretKeyForJwtToken2024VeryLong";
+    private static final String SECRET = System.getenv("JWT_SECRET") != null
+            ? System.getenv("JWT_SECRET")
+            : "DeepResearchAgentSecretKeyForJwtToken2024VeryLong";
     private static final long EXPIRATION = 86400000; // 24 hours
     private static final SecretKey KEY = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
 

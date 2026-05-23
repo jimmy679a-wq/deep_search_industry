@@ -1,147 +1,216 @@
 <template>
-  <a-layout class="research-layout">
-    <!-- Header -->
-    <a-layout-header class="header">
-      <div class="logo">
-        <img src="/favicon.svg" class="logo-icon" />
-        <span>拓业智询</span>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">拓</div>
+        <div class="brand-text">
+          <span class="brand-name">拓业智询</span>
+          <span class="brand-sub">Deep Research Agent</span>
+        </div>
       </div>
-      <a-menu mode="horizontal" :selectedKeys="['research']" class="nav-menu">
-        <a-menu-item key="research" @click="$router.push('/')">
-          <BulbOutlined />
-          深度研究
-        </a-menu-item>
-        <a-menu-item key="knowledge" @click="$router.push('/knowledge')">
-          <DatabaseOutlined />
-          知识库
-        </a-menu-item>
-        <a-menu-item key="history" @click="$router.push('/history')">
-          <HistoryOutlined />
-          历史记录
-        </a-menu-item>
-      </a-menu>
-      <div class="header-right">
-        <a-avatar size="small" class="user-avatar">
-          <template #icon><UserOutlined /></template>
-        </a-avatar>
-        <span v-if="authStore.user" class="username">{{ authStore.user.username }}</span>
-        <a-button type="text" size="small" @click="handleLogout">
-          <LogoutOutlined />
-          退出
-        </a-button>
-      </div>
-    </a-layout-header>
 
-    <a-layout class="main-content">
-      <!-- Left panel: Messages & Progress -->
-      <a-layout-sider width="440" class="left-panel" theme="light">
+      <nav class="sidebar-nav">
+        <a
+          class="nav-item active"
+          @click="$router.push('/')"
+        >
+          <RadarChartOutlined class="nav-icon" />
+          <span>深度研究</span>
+        </a>
+        <a
+          class="nav-item"
+          @click="$router.push('/knowledge')"
+        >
+          <DatabaseOutlined class="nav-icon" />
+          <span>知识库</span>
+        </a>
+        <a
+          class="nav-item"
+          @click="$router.push('/history')"
+        >
+          <HistoryOutlined class="nav-icon" />
+          <span>历史记录</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <div class="user-avatar-sm">
+            {{ (authStore.user?.username || 'U')[0].toUpperCase() }}
+          </div>
+          <span class="user-name-sm">{{ authStore.user?.username || '用户' }}</span>
+          <a class="logout-btn" @click="handleLogout" title="退出">
+            <LogoutOutlined />
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main area -->
+    <main class="main-arena">
+      <!-- Left: Flow panel -->
+      <section class="flow-panel">
         <!-- Input -->
-        <div class="input-area">
-          <a-textarea
-            v-model:value="inputQuery"
-            placeholder="请输入研究课题，例如：2024年中国新能源汽车市场分析"
-            :rows="3"
+        <div class="query-zone">
+          <div class="query-label">
+            <BulbOutlined />
+            <span>研究课题</span>
+          </div>
+          <textarea
+            v-model="inputQuery"
+            class="query-textarea"
+            placeholder="输入您想研究的行业课题..."
             :disabled="store.isRunning"
-            :maxlength="500"
-            show-count
-            class="query-input"
+            rows="3"
+            maxlength="500"
             @keydown.ctrl.enter="startResearch"
-          />
-          <div class="input-actions">
-            <a-space>
-              <a-checkbox v-model:checked="searchWeb">联网搜索</a-checkbox>
-              <a-checkbox v-model:checked="searchLocal">本地知识库</a-checkbox>
-            </a-space>
-            <a-space>
-              <a-button v-if="store.isRunning" danger @click="store.cancelResearch">
+          ></textarea>
+          <div class="query-footer">
+            <div class="query-options">
+              <label class="option-toggle" :class="{ on: searchWeb }">
+                <input type="checkbox" v-model="searchWeb" />
+                <GlobalOutlined />
+                <span>联网</span>
+              </label>
+              <label class="option-toggle" :class="{ on: searchLocal }">
+                <input type="checkbox" v-model="searchLocal" />
+                <DatabaseOutlined />
+                <span>知识库</span>
+              </label>
+            </div>
+            <div class="query-actions">
+              <span class="char-count">{{ inputQuery.length }}/500</span>
+              <button
+                v-if="store.isRunning"
+                class="btn-cancel"
+                @click="store.cancelResearch"
+              >
                 <PauseCircleOutlined />
-                取消研究
-              </a-button>
-              <a-button v-else type="primary" :disabled="!inputQuery.trim()" @click="startResearch">
+                中止
+              </button>
+              <button
+                v-else
+                class="btn-start"
+                :disabled="!inputQuery.trim()"
+                @click="startResearch"
+              >
                 <PlayCircleOutlined />
                 开始研究
-              </a-button>
-            </a-space>
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- Phase Progress -->
-        <div v-if="store.phase" class="phase-progress">
-          <a-steps :current="phaseIndex" size="small" :items="phaseSteps" />
+        <!-- Phase -->
+        <div v-if="store.phase" class="phase-track">
+          <div
+            v-for="(step, i) in phaseSteps"
+            :key="i"
+            class="phase-dot"
+            :class="{
+              done: i < phaseIndex,
+              current: i === phaseIndex,
+              upcoming: i > phaseIndex
+            }"
+          >
+            <div class="dot-pip"></div>
+            <span class="dot-label">{{ step }}</span>
+          </div>
         </div>
 
         <!-- Messages -->
-        <div class="messages-scroll">
+        <div class="flow-stream">
           <MessageList :messages="store.messages" />
         </div>
-      </a-layout-sider>
+      </section>
 
-      <!-- Right panel: Report & Charts -->
-      <a-layout-content class="right-panel">
-        <a-tabs v-model:activeKey="rightTab" class="right-tabs">
-          <a-tab-pane key="report" tab="研究报告">
-            <div v-if="store.finalReport" class="report-container">
-              <div class="report-header">
-                <h2>{{ store.query }}</h2>
-                <a-tag v-if="store.qualityScore" :color="scoreColor(store.qualityScore)">
-                  质量评分 {{ store.qualityScore }}/10
-                </a-tag>
+      <!-- Right: Output panel -->
+      <section class="output-panel">
+        <!-- Tabs -->
+        <div class="output-tabs">
+          <button
+            v-for="tab in tabs"
+            :key="tab.key"
+            class="output-tab"
+            :class="{ active: rightTab === tab.key }"
+            @click="rightTab = tab.key"
+          >
+            <component :is="tab.icon" class="tab-icon" />
+            {{ tab.label }}
+            <span v-if="tab.count !== undefined" class="tab-badge">{{ tab.count }}</span>
+          </button>
+        </div>
+
+        <!-- Report -->
+        <div v-show="rightTab === 'report'" class="output-body">
+          <div v-if="store.finalReport" class="report-wrap">
+            <div class="report-title-bar">
+              <h2 class="report-title">{{ store.query }}</h2>
+              <div v-if="store.qualityScore" class="quality-pill" :class="scoreClass(store.qualityScore)">
+                <SafetyCertificateOutlined />
+                {{ store.qualityScore }}/10
               </div>
-              <a-divider style="margin: 12px 0 24px" />
-              <MarkdownReport :content="store.finalReport" />
             </div>
-            <div v-else-if="!store.isRunning" class="empty-state">
-              <a-empty description="研究结果将在此显示">
-                <template #image>
-                  <FileSearchOutlined class="empty-icon" />
-                </template>
-              </a-empty>
+            <div class="report-divider"></div>
+            <MarkdownReport :content="store.finalReport" />
+          </div>
+          <div v-else-if="!store.isRunning" class="empty-void">
+            <div class="empty-art">
+              <svg viewBox="0 0 120 120" fill="none" class="empty-svg">
+                <circle cx="60" cy="60" r="50" stroke="var(--border)" stroke-width="2" stroke-dasharray="6 4"/>
+                <path d="M40 50 L60 35 L80 50" stroke="var(--text-whisper)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="42" y="50" width="36" height="28" rx="3" stroke="var(--text-whisper)" stroke-width="2"/>
+                <line x1="48" y1="60" x2="72" y2="60" stroke="var(--border)" stroke-width="1.5"/>
+                <line x1="48" y1="66" x2="66" y2="66" stroke="var(--border)" stroke-width="1.5"/>
+                <line x1="48" y1="72" x2="58" y2="72" stroke="var(--border)" stroke-width="1.5"/>
+              </svg>
             </div>
-            <div v-else class="waiting-report">
-              <a-spin tip="正在生成研究报告..." />
-            </div>
-          </a-tab-pane>
+            <p class="empty-hint">输入研究课题，开始您的深度行业研究</p>
+            <p class="empty-sub">支持市场分析、竞品研究、政策解读等多种课题</p>
+          </div>
+          <div v-else class="waiting-zone">
+            <div class="pulse-ring"></div>
+            <p class="waiting-text">正在生成研究报告</p>
+            <p class="waiting-sub">AI 多智能体协作中...</p>
+          </div>
+        </div>
 
-          <a-tab-pane key="charts" tab="图表数据">
-            <div v-if="store.charts.length" class="charts-container">
-              <ChartRenderer
-                v-for="chart in store.charts"
-                :key="chart.id"
-                :chart="chart"
-              />
-            </div>
-            <div v-else class="empty-state">
-              <a-empty description="暂无图表数据">
-                <template #image>
-                  <BarChartOutlined class="empty-icon" />
-                </template>
-              </a-empty>
-            </div>
-          </a-tab-pane>
+        <!-- Charts -->
+        <div v-show="rightTab === 'charts'" class="output-body">
+          <div v-if="store.charts.length" class="grid-output">
+            <ChartRenderer
+              v-for="chart in store.charts"
+              :key="chart.id"
+              :chart="chart"
+            />
+          </div>
+          <div v-else class="empty-void">
+            <BarChartOutlined class="empty-glyph" />
+            <p class="empty-hint">暂无图表数据</p>
+          </div>
+        </div>
 
-          <a-tab-pane key="sources" tab="搜索来源">
-            <div class="sources-header" v-if="store.searchResults.length">
-              <span class="sources-count">共 {{ store.searchResults.length }} 条来源</span>
+        <!-- Sources -->
+        <div v-show="rightTab === 'sources'" class="output-body">
+          <div v-if="store.searchResults.length" class="grid-output">
+            <div class="sources-count-bar">
+              共 <strong>{{ store.searchResults.length }}</strong> 条来源
             </div>
-            <div v-if="store.searchResults.length" class="sources-container">
-              <SearchResultCard
-                v-for="result in store.searchResults"
-                :key="result.id"
-                :result="result"
-              />
-            </div>
-            <div v-else class="empty-state">
-              <a-empty description="暂无搜索结果">
-                <template #image>
-                  <GlobalOutlined class="empty-icon" />
-                </template>
-              </a-empty>
-            </div>
-          </a-tab-pane>
-        </a-tabs>
-      </a-layout-content>
-    </a-layout>
-  </a-layout>
+            <SearchResultCard
+              v-for="result in store.searchResults"
+              :key="result.id"
+              :result="result"
+            />
+          </div>
+          <div v-else class="empty-void">
+            <GlobalOutlined class="empty-glyph" />
+            <p class="empty-hint">暂无搜索结果</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -150,9 +219,10 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useResearchStore } from '../stores/research'
 import {
-  BulbOutlined, DatabaseOutlined, HistoryOutlined, UserOutlined,
-  LogoutOutlined, PlayCircleOutlined, PauseCircleOutlined,
-  FileSearchOutlined, BarChartOutlined, GlobalOutlined
+  RadarChartOutlined, DatabaseOutlined, HistoryOutlined, LogoutOutlined,
+  BulbOutlined, GlobalOutlined, PlayCircleOutlined, PauseCircleOutlined,
+  FileTextOutlined, BarChartOutlined, ShareAltOutlined,
+  SafetyCertificateOutlined
 } from '@ant-design/icons-vue'
 import MessageList from '../components/research/MessageList.vue'
 import MarkdownReport from '../components/research/MarkdownReport.vue'
@@ -168,14 +238,13 @@ const searchWeb = ref(true)
 const searchLocal = ref(false)
 const rightTab = ref('report')
 
-const phaseSteps = [
-  { title: '规划' },
-  { title: '搜索' },
-  { title: '分析' },
-  { title: '撰写' },
-  { title: '审核' },
-  { title: '完成' }
-]
+const phaseSteps = ['规划', '搜索', '分析', '撰写', '审核', '完成']
+
+const tabs = computed(() => [
+  { key: 'report', label: '研究报告', icon: FileTextOutlined },
+  { key: 'charts', label: '图表数据', icon: BarChartOutlined, count: store.charts.length || undefined },
+  { key: 'sources', label: '搜索来源', icon: ShareAltOutlined, count: store.searchResults.length || undefined }
+])
 
 const phaseIndex = computed(() => {
   const map: Record<string, number> = {
@@ -185,10 +254,10 @@ const phaseIndex = computed(() => {
   return map[store.phase] ?? 0
 })
 
-function scoreColor(score: number) {
-  if (score >= 8) return 'green'
-  if (score >= 6) return 'orange'
-  return 'red'
+function scoreClass(score: number) {
+  if (score >= 8) return 'score-high'
+  if (score >= 6) return 'score-mid'
+  return 'score-low'
 }
 
 function startResearch() {
@@ -202,216 +271,613 @@ function handleLogout() {
   router.push('/login')
 }
 
-onMounted(() => {
-  authStore.fetchUser()
-})
+onMounted(() => { authStore.fetchUser() })
 </script>
 
 <style scoped>
-.research-layout {
+/* ═══════════════════════════════════════
+   App Shell
+   ═══════════════════════════════════════ */
+.app-shell {
+  display: flex;
   height: 100vh;
-  background: #f5f6fa;
+  overflow: hidden;
+  background: var(--surface-warm);
 }
 
-/* Header */
-.header {
+/* ═══════════════════════════════════════
+   Sidebar — Deep navy
+   ═══════════════════════════════════════ */
+.sidebar {
+  width: 220px;
+  min-width: 220px;
+  background: var(--ink);
   display: flex;
-  align-items: center;
-  background: #fff;
-  border-bottom: 1px solid #f0f0f0;
-  padding: 0 24px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  z-index: 10;
+  flex-direction: column;
+  padding: 0;
+  position: relative;
+  overflow: hidden;
 }
 
-.logo {
+.sidebar::before {
+  content: '';
+  position: absolute;
+  top: -60%;
+  left: -40%;
+  width: 180%;
+  height: 180%;
+  background: radial-gradient(ellipse, rgba(229, 148, 58, 0.06) 0%, transparent 60%);
+  pointer-events: none;
+}
+
+.sidebar-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  padding: 24px 20px 20px;
+  position: relative;
+}
+
+.brand-mark {
+  width: 36px;
+  height: 36px;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Noto Serif SC', serif;
   font-size: 18px;
   font-weight: 700;
-  color: #1677ff;
-  margin-right: 40px;
-  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(229, 148, 58, 0.3);
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
   letter-spacing: 0.5px;
+  line-height: 1.2;
 }
 
-.logo-icon {
-  width: 28px;
-  height: 28px;
+.brand-sub {
+  font-size: 10.5px;
+  color: var(--text-on-dark-dim);
+  letter-spacing: 0.3px;
+  margin-top: 1px;
 }
 
-.nav-menu {
+/* Nav */
+.sidebar-nav {
   flex: 1;
-  border-bottom: none;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.header-right {
+.nav-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  color: var(--text-on-dark-dim);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-decoration: none;
 }
 
-.user-avatar {
-  background: #e6f4ff;
-  color: #1677ff;
+.nav-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-on-dark);
 }
 
-.username {
-  color: #595959;
+.nav-item.active {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.nav-item.active .nav-icon {
+  color: var(--accent);
+}
+
+.nav-icon {
+  font-size: 16px;
+  opacity: 0.7;
+}
+
+/* Sidebar footer */
+.sidebar-footer {
+  padding: 16px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-avatar-sm {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.user-name-sm {
+  flex: 1;
+  font-size: 13px;
+  color: var(--text-on-dark);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.logout-btn {
+  color: var(--text-on-dark-dim);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  transition: color 0.15s;
+}
+
+.logout-btn:hover { color: var(--danger); }
+
+/* ═══════════════════════════════════════
+   Main Arena — Two-panel layout
+   ═══════════════════════════════════════ */
+.main-arena {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+/* ── Flow Panel (left) ── */
+.flow-panel {
+  width: 420px;
+  min-width: 420px;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* Query zone */
+.query-zone {
+  padding: 20px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--surface);
+}
+
+.query-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-quiet);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+}
+
+.query-label .anticon {
+  color: var(--accent);
   font-size: 14px;
 }
 
-/* Main layout */
-.main-content {
-  height: calc(100vh - 64px);
-}
-
-/* Left panel */
-.left-panel {
-  border-right: 1px solid #f0f0f0;
-  display: flex;
-  flex-direction: column;
-  background: #fff;
-}
-
-.input-area {
-  padding: 16px;
-  border-bottom: 1px solid #f0f0f0;
-  background: #fafafa;
-}
-
-.query-input {
-  border-radius: 8px;
+.query-textarea {
+  width: 100%;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--text-hero);
+  line-height: 1.6;
+  resize: none;
   transition: border-color 0.2s, box-shadow 0.2s;
+  background: var(--surface-warm);
+  box-sizing: border-box;
 }
 
-.query-input:focus {
-  border-color: #1677ff;
-  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.1);
+.query-textarea::placeholder {
+  color: var(--text-whisper);
 }
 
-.input-actions {
+.query-textarea:focus {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+  background: var(--surface);
+}
+
+.query-textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.query-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-top: 10px;
 }
 
-.phase-progress {
-  padding: 16px;
-  border-bottom: 1px solid #f0f0f0;
-  background: #fff;
+.query-options {
+  display: flex;
+  gap: 6px;
 }
 
-.messages-scroll {
+.option-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  color: var(--text-quiet);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+}
+
+.option-toggle input { display: none; }
+
+.option-toggle.on {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+
+.option-toggle .anticon { font-size: 12px; }
+
+.query-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.char-count {
+  font-size: 11px;
+  color: var(--text-whisper);
+}
+
+.btn-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 18px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  border: none;
+  cursor: pointer;
+  background: var(--ink);
+  color: #fff;
+  transition: all 0.2s;
+  box-shadow: 0 2px 6px rgba(13, 17, 23, 0.2);
+}
+
+.btn-start:hover:not(:disabled) {
+  background: var(--ink-soft);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(13, 17, 23, 0.25);
+}
+
+.btn-start:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn-cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  border: 1.5px solid var(--danger);
+  cursor: pointer;
+  background: transparent;
+  color: var(--danger);
+  transition: all 0.15s;
+}
+
+.btn-cancel:hover {
+  background: var(--danger-bg);
+}
+
+/* Phase track */
+.phase-track {
+  display: flex;
+  align-items: center;
+  padding: 14px 20px;
+  gap: 0;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--surface-warm);
+}
+
+.phase-dot {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  position: relative;
+}
+
+.phase-dot:last-child { flex: 0 0 auto; }
+
+.dot-pip {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+  transition: all 0.3s;
+  position: relative;
+  z-index: 1;
+}
+
+.phase-dot.done .dot-pip {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.phase-dot.current .dot-pip {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-glow);
+  animation: pipPulse 2s ease-in-out infinite;
+}
+
+@keyframes pipPulse {
+  0%, 100% { box-shadow: 0 0 0 4px var(--accent-glow); }
+  50% { box-shadow: 0 0 0 8px rgba(229, 148, 58, 0.06); }
+}
+
+.phase-dot:not(:last-child)::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background: var(--border);
+  margin: 0 4px;
+}
+
+.phase-dot.done:not(:last-child)::after {
+  background: var(--success);
+}
+
+.dot-label {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: var(--text-whisper);
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.phase-dot.current .dot-label {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.phase-dot.done .dot-label {
+  color: var(--success);
+}
+
+/* Flow stream */
+.flow-stream {
   flex: 1;
   overflow-y: auto;
-  padding: 12px;
-  scroll-behavior: smooth;
+  padding: 28px 14px 14px;
 }
 
-.messages-scroll::-webkit-scrollbar {
-  width: 4px;
-}
-
-.messages-scroll::-webkit-scrollbar-thumb {
-  background: #d9d9d9;
-  border-radius: 2px;
-}
-
-.messages-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-/* Right panel */
-.right-panel {
-  padding: 0;
+/* ── Output Panel (right) ── */
+.output-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  background: #fff;
+  background: var(--surface);
 }
 
-.right-tabs {
-  height: 100%;
+.output-tabs {
+  display: flex;
+  gap: 0;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
 }
 
-.right-tabs :deep(.ant-tabs-content) {
-  height: 100%;
-}
-
-.right-tabs :deep(.ant-tabs-tabpane) {
-  height: calc(100vh - 120px);
-  overflow-y: auto;
-  padding: 24px 32px;
-}
-
-.right-tabs :deep(.ant-tabs-nav) {
-  padding: 0 24px;
-  margin-bottom: 0;
-}
-
-.right-tabs :deep(.ant-tabs-tab) {
-  padding: 12px 16px;
+.output-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 20px;
   font-size: 14px;
+  font-weight: 500;
+  color: var(--text-quiet);
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: all 0.15s;
+}
+
+.output-tab:hover { color: var(--text-body); }
+
+.output-tab.active {
+  color: var(--text-hero);
+  font-weight: 600;
+  border-bottom-color: var(--ink);
+}
+
+.tab-icon { font-size: 15px; }
+
+.tab-badge {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 10px;
+  min-width: 18px;
+  text-align: center;
+}
+
+.output-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 28px 32px;
 }
 
 /* Report */
-.report-container {
-  max-width: 820px;
+.report-wrap {
+  max-width: 800px;
   margin: 0 auto;
 }
 
-.report-header {
+.report-title-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
 
-.report-header h2 {
+.report-title {
   margin: 0;
   font-size: 20px;
-  color: #262626;
+  font-weight: 700;
+  color: var(--text-hero);
   flex: 1;
+  line-height: 1.3;
+}
+
+.quality-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.score-high { background: var(--success-bg); color: var(--success); }
+.score-mid  { background: var(--warning-bg); color: var(--warning); }
+.score-low  { background: var(--danger-bg); color: var(--danger); }
+
+.report-divider {
+  height: 1px;
+  background: linear-gradient(90deg, var(--ink) 0%, var(--border) 40%, transparent 100%);
+  margin: 16px 0 28px;
 }
 
 /* Charts & Sources */
-.charts-container,
-.sources-container {
-  max-width: 900px;
+.grid-output {
+  max-width: 880px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-.sources-header {
-  max-width: 900px;
-  margin: 0 auto 12px;
-}
-
-.sources-count {
+.sources-count-bar {
   font-size: 13px;
-  color: #8c8c8c;
+  color: var(--text-quiet);
+  padding-bottom: 4px;
 }
 
-/* Waiting & Empty states */
-.waiting-report {
+/* Empty states */
+.empty-void {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   align-items: center;
-  height: 300px;
-}
-
-.empty-state {
-  display: flex;
   justify-content: center;
-  align-items: center;
   height: 60%;
+  gap: 12px;
 }
 
-.empty-icon {
-  font-size: 48px;
-  color: #d9d9d9;
+.empty-art { width: 100px; height: 100px; }
+.empty-svg { width: 100%; height: 100%; }
+
+.empty-glyph {
+  font-size: 44px;
+  color: var(--border);
+}
+
+.empty-hint {
+  font-size: 15px;
+  color: var(--text-quiet);
+  margin: 0;
+}
+
+.empty-sub {
+  font-size: 13px;
+  color: var(--text-whisper);
+  margin: 0;
+}
+
+/* Waiting */
+.waiting-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 300px;
+  gap: 16px;
+}
+
+.pulse-ring {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.waiting-text {
+  font-size: 15px;
+  color: var(--text-body);
+  font-weight: 500;
+  margin: 0;
+}
+
+.waiting-sub {
+  font-size: 13px;
+  color: var(--text-quiet);
+  margin: 0;
 }
 </style>

@@ -41,44 +41,55 @@ public class VectorSearchService {
         try {
             R<Boolean> hasR = milvusClient.hasCollection(
                     HasCollectionParam.newBuilder().withCollectionName(COLLECTION_NAME).build());
-            if (hasR.getData()) {
-                collectionReady = true;
-                log.info("Milvus collection [{}] exists", COLLECTION_NAME);
-                return;
+            if (!hasR.getData()) {
+                // Create collection
+                List<FieldType> fields = new ArrayList<>();
+                fields.add(FieldType.newBuilder()
+                        .withName("id").withDataType(DataType.Int64)
+                        .withPrimaryKey(true).withAutoID(true).build());
+                fields.add(FieldType.newBuilder()
+                        .withName("doc_id").withDataType(DataType.Int64).build());
+                fields.add(FieldType.newBuilder()
+                        .withName("kb_id").withDataType(DataType.Int64).build());
+                fields.add(FieldType.newBuilder()
+                        .withName("chunk_index").withDataType(DataType.Int32).build());
+                fields.add(FieldType.newBuilder()
+                        .withName("text").withDataType(DataType.VarChar)
+                        .withMaxLength(4096).build());
+                fields.add(FieldType.newBuilder()
+                        .withName("embedding").withDataType(DataType.FloatVector)
+                        .withDimension(DIMENSION).build());
+
+                R<RpcStatus> createR = milvusClient.createCollection(
+                        CreateCollectionParam.newBuilder()
+                                .withCollectionName(COLLECTION_NAME)
+                                .withFieldTypes(fields).build());
+                log.info("Created collection [{}]: {}", COLLECTION_NAME, createR.getMessage());
             }
 
-            List<FieldType> fields = new ArrayList<>();
-            fields.add(FieldType.newBuilder()
-                    .withName("id").withDataType(DataType.Int64)
-                    .withPrimaryKey(true).withAutoID(true).build());
-            fields.add(FieldType.newBuilder()
-                    .withName("doc_id").withDataType(DataType.Int64).build());
-            fields.add(FieldType.newBuilder()
-                    .withName("kb_id").withDataType(DataType.Int64).build());
-            fields.add(FieldType.newBuilder()
-                    .withName("chunk_index").withDataType(DataType.Int32).build());
-            fields.add(FieldType.newBuilder()
-                    .withName("text").withDataType(DataType.VarChar)
-                    .withMaxLength(4096).build());
-            fields.add(FieldType.newBuilder()
-                    .withName("embedding").withDataType(DataType.FloatVector)
-                    .withDimension(DIMENSION).build());
+            // Ensure index exists (idempotent)
+            try {
+                R<RpcStatus> indexR = milvusClient.createIndex(
+                        CreateIndexParam.newBuilder()
+                                .withCollectionName(COLLECTION_NAME)
+                                .withFieldName("embedding")
+                                .withIndexType(IndexType.IVF_FLAT)
+                                .withMetricType(MetricType.COSINE)
+                                .withExtraParam("{\"nlist\":" + NLIST + "}")
+                                .build());
+                log.info("Index ready: {}", indexR.getMessage());
+            } catch (Exception e) {
+                log.debug("Index may already exist: {}", e.getMessage());
+            }
 
-            R<RpcStatus> createR = milvusClient.createCollection(
-                    CreateCollectionParam.newBuilder()
+            // Load collection into memory
+            milvusClient.loadCollection(
+                    LoadCollectionParam.newBuilder()
                             .withCollectionName(COLLECTION_NAME)
-                            .withFieldTypes(fields).build());
-            log.info("Created collection [{}]: {}", COLLECTION_NAME, createR.getMessage());
-
-            R<RpcStatus> indexR = milvusClient.createIndex(
-                    CreateIndexParam.newBuilder()
-                            .withCollectionName(COLLECTION_NAME)
-                            .withFieldName("embedding")
-                            .withIndexType(IndexType.IVF_FLAT)
-                            .withMetricType(MetricType.COSINE)
-                            .withExtraParam("{\"nlist\":" + NLIST + "}")
+                            .withSyncLoad(true)
+                            .withSyncLoadWaitingTimeout(30L)
                             .build());
-            log.info("Created index: {}", indexR.getMessage());
+            log.info("Loaded collection [{}]", COLLECTION_NAME);
 
             collectionReady = true;
         } catch (Exception e) {
@@ -224,7 +235,11 @@ public class VectorSearchService {
                 ci.docId = row.get("doc_id") != null ? ((Number) row.get("doc_id")).longValue() : 0;
                 ci.kbId = row.get("kb_id") != null ? ((Number) row.get("kb_id")).longValue() : 0;
                 ci.chunkIndex = row.get("chunk_index") != null ? ((Number) row.get("chunk_index")).intValue() : 0;
-                ci.text = (String) row.get("text");
+                Object textObj = row.get("text");
+                log.info("Chunk text type: {}, value preview: {}",
+                        textObj != null ? textObj.getClass().getName() : "null",
+                        textObj != null ? String.valueOf(textObj).substring(0, Math.min(50, String.valueOf(textObj).length())) : "null");
+                ci.text = textObj != null ? String.valueOf(textObj) : "";
                 results.add(ci);
             }
             return results;

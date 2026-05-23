@@ -1,40 +1,31 @@
 <template>
-  <a-card class="search-result-card" size="small" hoverable>
-    <div class="result-header">
-      <a :href="result.url" target="_blank" rel="noopener noreferrer" class="result-title">
+  <div class="source-card">
+    <div class="source-top">
+      <a :href="result.url" target="_blank" rel="noopener noreferrer" class="source-title">
         {{ result.title }}
       </a>
-      <a-tag v-if="result.source" size="small" color="blue">{{ result.source }}</a-tag>
+      <span v-if="result.source" class="source-badge">{{ result.source }}</span>
     </div>
     <p
-      class="result-snippet"
+      class="source-snippet"
       :class="{ expanded: isExpanded }"
     >{{ result.snippet }}</p>
     <a
       v-if="snippetOverflow"
-      class="result-expand-btn"
+      class="source-expand"
       @click="isExpanded = !isExpanded"
-    >
-      {{ isExpanded ? '收起' : '展开全文' }}
-      <DownOutlined v-if="!isExpanded" class="expand-icon" />
-      <UpOutlined v-else class="expand-icon" />
-    </a>
-    <div class="result-footer">
-      <a :href="result.url" target="_blank" rel="noopener noreferrer" class="result-url">
-        <LinkOutlined />
+    >{{ isExpanded ? '收起' : '展开' }} {{ isExpanded ? '∧' : '∨' }}</a>
+    <div class="source-footer">
+      <a :href="result.url" target="_blank" rel="noopener noreferrer" class="source-url">
         {{ displayUrl }}
       </a>
-      <span v-if="result.date" class="result-date">
-        <ClockCircleOutlined />
-        {{ result.date }}
-      </span>
+      <span v-if="result.date" class="source-date">{{ result.date }}</span>
     </div>
-  </a-card>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick } from 'vue'
-import { DownOutlined, UpOutlined, LinkOutlined, ClockCircleOutlined } from '@ant-design/icons-vue'
 
 const props = defineProps<{
   result: {
@@ -51,19 +42,13 @@ const isExpanded = ref(false)
 const snippetOverflow = ref(false)
 
 const displayUrl = computed(() => {
-  try {
-    return new URL(props.result.url).hostname
-  } catch {
-    return props.result.url
-  }
+  try { return new URL(props.result.url).hostname }
+  catch { return props.result.url }
 })
 
 onMounted(() => {
   nextTick(() => {
-    const el = document.getElementById(`snippet-${props.result.id}`)
-    if (el && el.scrollHeight > el.clientHeight + 2) {
-      snippetOverflow.value = true
-    } else if (props.result.snippet && props.result.snippet.length > 120) {
+    if (props.result.snippet && props.result.snippet.length > 120) {
       snippetOverflow.value = true
     }
   })
@@ -71,103 +56,103 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.search-result-card {
-  margin-bottom: 8px;
-  border-radius: 10px;
-  transition: box-shadow 0.2s, transform 0.2s;
+.source-card {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  transition: all 0.2s;
 }
 
-.search-result-card:hover {
-  transform: translateY(-1px);
+.source-card:hover {
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
-.result-header {
+.source-top {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 6px;
 }
 
-.result-title {
+.source-title {
   font-weight: 600;
   font-size: 14px;
-  color: #1677ff;
+  color: var(--text-hero);
   text-decoration: none;
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  line-height: 1.5;
+  line-height: 1.4;
+  transition: color 0.15s;
 }
 
-.result-title:hover {
-  text-decoration: underline;
-  color: #4096ff;
+.source-title:hover {
+  color: var(--info);
 }
 
-.result-snippet {
+.source-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #f0f0ee;
+  color: var(--text-quiet);
+  flex-shrink: 0;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.source-snippet {
   font-size: 13px;
-  color: #595959;
+  color: var(--text-quiet);
   line-height: 1.7;
-  margin: 6px 0;
+  margin: 4px 0 6px;
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   word-break: break-all;
-  transition: all 0.3s ease;
+  transition: all 0.25s ease;
 }
 
-.result-snippet.expanded {
+.source-snippet.expanded {
   -webkit-line-clamp: unset;
   display: block;
 }
 
-.result-expand-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  font-size: 12px;
-  color: #1677ff;
-  margin-bottom: 6px;
+.source-expand {
+  display: inline-block;
+  font-size: 11px;
+  color: var(--text-whisper);
   cursor: pointer;
-  opacity: 0.8;
-  transition: opacity 0.2s;
+  margin-bottom: 6px;
+  transition: color 0.15s;
 }
+.source-expand:hover { color: var(--text-hero); }
 
-.result-expand-btn:hover {
-  opacity: 1;
-}
-
-.expand-icon {
-  font-size: 10px;
-}
-
-.result-footer {
+.source-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
-  color: #8c8c8c;
-  padding-top: 6px;
-  border-top: 1px solid #f0f0f0;
+  font-size: 11px;
+  color: var(--text-whisper);
+  padding-top: 8px;
+  border-top: 1px solid var(--border-soft);
 }
 
-.result-url {
-  color: #8c8c8c;
+.source-url {
+  color: var(--text-whisper);
   text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  transition: color 0.15s;
 }
+.source-url:hover { color: var(--info); }
 
-.result-url:hover {
-  color: #1677ff;
-}
-
-.result-date {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.source-date {
+  color: var(--text-whisper);
 }
 </style>

@@ -7,50 +7,43 @@
       :class="'msg-' + msg.type"
     >
       <!-- Thought -->
-      <div v-if="msg.type === 'thought'" class="msg-thought">
+      <div v-if="msg.type === 'thought'" class="msg-card">
         <div class="msg-row">
-          <BulbOutlined class="msg-icon" />
+          <div class="msg-dot blue"></div>
           <div class="msg-body">
+            <div class="msg-label">推理过程</div>
             <div
               class="msg-text"
               :class="{ expanded: expandedIds.has(msg.id) }"
-              ref="textRefs"
-            >
-              {{ msg.content?.message || msg.content }}
-            </div>
+            >{{ msg.content?.message || msg.content }}</div>
             <a
               v-if="isOverflow(msg.id)"
-              class="msg-expand-btn"
+              class="msg-expand"
               @click="toggleExpand(msg.id)"
-            >
-              {{ expandedIds.has(msg.id) ? '收起' : '展开' }}
-              <DownOutlined v-if="!expandedIds.has(msg.id)" class="expand-icon" />
-              <UpOutlined v-else class="expand-icon" />
-            </a>
+            >{{ expandedIds.has(msg.id) ? '收起' : '展开' }} {{ expandedIds.has(msg.id) ? '∧' : '∨' }}</a>
           </div>
         </div>
         <span class="msg-time">{{ formatTime(msg.timestamp) }}</span>
       </div>
 
       <!-- Phase transition -->
-      <div v-else-if="msg.type === 'phase'" class="msg-phase">
+      <div v-else-if="msg.type === 'phase'" class="msg-card phase">
         <div class="msg-row">
-          <RightOutlined class="msg-icon" />
-          <span>进入阶段: <strong>{{ phaseLabel(msg.content?.phase) }}</strong></span>
+          <div class="msg-dot green"></div>
+          <span>进入 <strong>{{ phaseLabel(msg.content?.phase) }}</strong> 阶段</span>
         </div>
         <span class="msg-time">{{ formatTime(msg.timestamp) }}</span>
       </div>
 
       <!-- Search progress -->
-      <div v-else-if="msg.type === 'search_progress'" class="msg-search-progress">
+      <div v-else-if="msg.type === 'search_progress'" class="msg-card search">
         <div class="msg-row">
-          <SearchOutlined class="msg-icon" />
+          <div class="msg-dot amber pulse"></div>
           <div class="msg-body">
-            <div class="msg-search-info">
-              <span class="msg-agent">{{ msg.content?.agent }}</span>
-              <span>正在搜索:</span>
-              <span class="msg-query">"{{ msg.content?.query }}"</span>
-              <a-tag size="small" color="orange">{{ msg.content?.progress }}</a-tag>
+            <div class="msg-label">{{ msg.content?.agent }}</div>
+            <div class="msg-search-line">
+              搜索中: <span class="query-text">"{{ msg.content?.query }}"</span>
+              <span class="progress-tag">{{ msg.content?.progress }}</span>
             </div>
           </div>
         </div>
@@ -58,23 +51,23 @@
       </div>
 
       <!-- Search results -->
-      <div v-else-if="msg.type === 'search_results'" class="msg-search-results">
+      <div v-else-if="msg.type === 'search_results'" class="msg-card">
         <div class="msg-row">
-          <FileSearchOutlined class="msg-icon" />
-          <span>找到 <strong>{{ msg.content?.results?.length || 0 }}</strong> 条搜索结果</span>
+          <div class="msg-dot amber"></div>
+          <span>发现 <strong>{{ msg.content?.results?.length || 0 }}</strong> 条搜索结果</span>
         </div>
         <span class="msg-time">{{ formatTime(msg.timestamp) }}</span>
       </div>
 
       <!-- Outline -->
-      <div v-else-if="msg.type === 'outline'" class="msg-outline">
+      <div v-else-if="msg.type === 'outline'" class="msg-card">
         <div class="msg-row">
-          <ProfileOutlined class="msg-icon" />
+          <div class="msg-dot green"></div>
           <div class="msg-body">
             <span>研究大纲已生成</span>
-            <div class="msg-outline-tags">
-              <a-tag color="green">{{ msg.content?.sections?.length || 0 }} 个章节</a-tag>
-              <a-tag color="purple">{{ msg.content?.hypotheses?.length || 0 }} 个假设</a-tag>
+            <div class="msg-tags">
+              <span class="mini-tag green">{{ msg.content?.sections?.length || 0 }} 章节</span>
+              <span class="mini-tag purple">{{ msg.content?.hypotheses?.length || 0 }} 假设</span>
             </div>
           </div>
         </div>
@@ -82,98 +75,82 @@
       </div>
 
       <!-- Chart -->
-      <div v-else-if="msg.type === 'chart'" class="msg-chart">
+      <div v-else-if="msg.type === 'chart'" class="msg-card">
         <div class="msg-row">
-          <BarChartOutlined class="msg-icon" />
+          <div class="msg-dot purple"></div>
           <span>图表已生成: <strong>{{ msg.content?.title }}</strong></span>
         </div>
         <span class="msg-time">{{ formatTime(msg.timestamp) }}</span>
       </div>
 
       <!-- Review -->
-      <div v-else-if="msg.type === 'review'" class="msg-review">
+      <div v-else-if="msg.type === 'review'" class="msg-card review">
         <div class="msg-row">
-          <SafetyCertificateOutlined class="msg-icon" />
+          <div class="msg-dot teal"></div>
           <div class="msg-body">
-            <div class="msg-review-header">
-              <a-tag :color="scoreColor(msg.content?.qualityScore)">
-                评分 {{ msg.content?.qualityScore }}/10
-              </a-tag>
-              <span v-if="msg.content?.criticalCount" class="msg-review-count critical">
-                {{ msg.content?.criticalCount }} 严重
+            <div class="review-header">
+              <span class="score-badge" :class="scoreClass(msg.content?.qualityScore)">
+                {{ msg.content?.qualityScore }}/10
               </span>
-              <span v-if="msg.content?.majorCount" class="msg-review-count major">
-                {{ msg.content?.majorCount }} 重要
-              </span>
+              <span v-if="msg.content?.criticalCount" class="issue-count critical">{{ msg.content?.criticalCount }} 严重</span>
+              <span v-if="msg.content?.majorCount" class="issue-count major">{{ msg.content?.majorCount }} 重要</span>
             </div>
             <div
               v-if="msg.content?.summary"
               class="msg-text"
               :class="{ expanded: expandedIds.has(msg.id) }"
-            >
-              {{ msg.content.summary }}
-            </div>
+            >{{ msg.content.summary }}</div>
             <a
               v-if="msg.content?.summary && isOverflow(msg.id)"
-              class="msg-expand-btn"
+              class="msg-expand"
               @click="toggleExpand(msg.id)"
-            >
-              {{ expandedIds.has(msg.id) ? '收起' : '展开详情' }}
-              <DownOutlined v-if="!expandedIds.has(msg.id)" class="expand-icon" />
-              <UpOutlined v-else class="expand-icon" />
-            </a>
+            >{{ expandedIds.has(msg.id) ? '收起详情' : '展开详情' }} {{ expandedIds.has(msg.id) ? '∧' : '∨' }}</a>
           </div>
         </div>
         <span class="msg-time">{{ formatTime(msg.timestamp) }}</span>
       </div>
 
       <!-- Warning -->
-      <div v-else-if="msg.type === 'warning'" class="msg-warning">
+      <div v-else-if="msg.type === 'warning'" class="msg-card warning">
         <div class="msg-row">
-          <WarningOutlined class="msg-icon" />
+          <div class="msg-dot amber"></div>
           <span>{{ msg.content?.message || msg.content }}</span>
         </div>
         <span class="msg-time">{{ formatTime(msg.timestamp) }}</span>
       </div>
 
       <!-- Error -->
-      <div v-else-if="msg.type === 'error'" class="msg-error">
+      <div v-else-if="msg.type === 'error'" class="msg-card error">
         <div class="msg-row">
-          <CloseCircleOutlined class="msg-icon" />
+          <div class="msg-dot red"></div>
           <span>{{ msg.content?.message || msg.content }}</span>
         </div>
         <span class="msg-time">{{ formatTime(msg.timestamp) }}</span>
       </div>
 
       <!-- Complete -->
-      <div v-else-if="msg.type === 'complete'" class="msg-complete">
+      <div v-else-if="msg.type === 'complete'" class="msg-card complete">
         <div class="msg-row">
-          <CheckCircleOutlined class="msg-icon" />
-          <span>研究完成! 质量评分: <strong>{{ msg.content?.qualityScore }}/10</strong></span>
+          <div class="msg-dot green glow"></div>
+          <span>研究完成 &middot; 质量评分 <strong>{{ msg.content?.qualityScore }}/10</strong></span>
         </div>
         <span class="msg-time">{{ formatTime(msg.timestamp) }}</span>
       </div>
 
       <!-- Fallback -->
-      <div v-else class="msg-default">
+      <div v-else class="msg-card">
         <div class="msg-row">
-          <InfoCircleOutlined class="msg-icon" />
+          <div class="msg-dot gray"></div>
           <div class="msg-body">
             <div
               class="msg-text"
               :class="{ expanded: expandedIds.has(msg.id) }"
-            >
-              {{ typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content) }}
-            </div>
+            >{{ typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content) }}</div>
             <a
               v-if="isOverflow(msg.id)"
-              class="msg-expand-btn"
+              class="msg-expand"
               @click="toggleExpand(msg.id)"
-            >
-              {{ expandedIds.has(msg.id) ? '收起' : '展开' }}
-              <DownOutlined v-if="!expandedIds.has(msg.id)" class="expand-icon" />
-              <UpOutlined v-else class="expand-icon" />
-            </a>
+            >{{ expandedIds.has(msg.id) ? '收起' : '展开' }} {{ expandedIds.has(msg.id) ? '∧' : '∨' }}</a>
           </div>
         </div>
         <span class="msg-time">{{ formatTime(msg.timestamp) }}</span>
@@ -184,12 +161,6 @@
 
 <script setup lang="ts">
 import { reactive, nextTick, watch } from 'vue'
-import {
-  BulbOutlined, RightOutlined, SearchOutlined, FileSearchOutlined,
-  ProfileOutlined, BarChartOutlined, SafetyCertificateOutlined,
-  WarningOutlined, CloseCircleOutlined, CheckCircleOutlined, InfoCircleOutlined,
-  DownOutlined, UpOutlined
-} from '@ant-design/icons-vue'
 
 const props = defineProps<{
   messages: Array<{
@@ -212,10 +183,10 @@ function phaseLabel(phase: string) {
   return map[phase] || phase
 }
 
-function scoreColor(score: number) {
-  if (score >= 8) return 'green'
-  if (score >= 6) return 'orange'
-  return 'red'
+function scoreClass(score: number) {
+  if (score >= 8) return 'high'
+  if (score >= 6) return 'mid'
+  return 'low'
 }
 
 function formatTime(ts: number) {
@@ -223,11 +194,8 @@ function formatTime(ts: number) {
 }
 
 function toggleExpand(id: string) {
-  if (expandedIds.has(id)) {
-    expandedIds.delete(id)
-  } else {
-    expandedIds.add(id)
-  }
+  if (expandedIds.has(id)) expandedIds.delete(id)
+  else expandedIds.add(id)
 }
 
 function isOverflow(id: string) {
@@ -239,11 +207,9 @@ watch(() => props.messages.length, () => {
     const items = document.querySelectorAll('.message-item')
     items.forEach(item => {
       const textEl = item.querySelector('.msg-text') as HTMLElement
-      if (textEl) {
+      if (textEl && textEl.scrollHeight > textEl.clientHeight + 2) {
         const id = item.getAttribute('data-msg-id')
-        if (id && textEl.scrollHeight > textEl.clientHeight + 2) {
-          overflowIds.add(id)
-        }
+        if (id) overflowIds.add(id)
       }
     })
   })
@@ -254,38 +220,76 @@ watch(() => props.messages.length, () => {
 .message-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .message-item {
-  padding: 10px 14px;
-  border-radius: 10px;
-  font-size: 13px;
-  line-height: 1.6;
-  animation: fadeIn 0.3s ease;
-  position: relative;
+  animation: slideIn 0.25s ease;
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(6px); }
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+.msg-card {
+  padding: 10px 14px;
+  border-radius: 8px;
+  border-left: 3px solid transparent;
+  font-size: 13px;
+  line-height: 1.5;
+  position: relative;
+  transition: background 0.15s;
 }
 
 .msg-row {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
 }
 
-.msg-icon {
-  margin-top: 3px;
+/* Dots — replaces icons */
+.msg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
   flex-shrink: 0;
-  font-size: 14px;
+  margin-top: 5px;
+}
+
+.msg-dot.blue   { background: #1f6feb; }
+.msg-dot.green  { background: #2ea043; }
+.msg-dot.amber  { background: #d29922; }
+.msg-dot.purple { background: #8957e5; }
+.msg-dot.teal   { background: #3fb9a6; }
+.msg-dot.red    { background: #cf222e; }
+.msg-dot.gray   { background: #d0d7de; }
+
+.msg-dot.pulse {
+  animation: dotPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes dotPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.8); }
+}
+
+.msg-dot.glow {
+  box-shadow: 0 0 6px 2px rgba(46, 160, 67, 0.3);
 }
 
 .msg-body {
   flex: 1;
   min-width: 0;
+}
+
+.msg-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-quiet);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 2px;
 }
 
 .msg-text {
@@ -294,6 +298,7 @@ watch(() => props.messages.length, () => {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   word-break: break-all;
+  color: var(--text-body);
 }
 
 .msg-text.expanded {
@@ -301,145 +306,104 @@ watch(() => props.messages.length, () => {
   display: block;
 }
 
-.msg-expand-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-top: 4px;
-  font-size: 12px;
+.msg-expand {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--text-quiet);
   cursor: pointer;
-  opacity: 0.7;
-  transition: opacity 0.2s;
+  transition: color 0.15s;
 }
-
-.msg-expand-btn:hover {
-  opacity: 1;
-}
-
-.expand-icon {
-  font-size: 10px;
-}
+.msg-expand:hover { color: var(--text-hero); }
 
 .msg-time {
   display: block;
-  font-size: 11px;
-  color: rgba(0, 0, 0, 0.3);
-  margin-top: 4px;
+  font-size: 10px;
+  color: var(--text-whisper);
+  margin-top: 3px;
   text-align: right;
 }
 
-/* Search progress */
-.msg-search-info {
+/* Search */
+.msg-search-line {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  color: var(--text-body);
 }
 
-.msg-agent {
-  font-weight: 600;
-}
-
-.msg-query {
-  color: inherit;
-  opacity: 0.8;
-  max-width: 200px;
+.query-text {
+  color: var(--text-hero);
+  max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Outline */
-.msg-outline-tags {
-  margin-top: 4px;
-  display: flex;
-  gap: 6px;
+.progress-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
 }
 
+/* Tags */
+.msg-tags { display: flex; gap: 6px; margin-top: 4px; }
+
+.mini-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 8px;
+}
+
+.mini-tag.green  { background: var(--success-bg); color: var(--success); }
+.mini-tag.purple { background: #f0edff; color: #8957e5; }
+
 /* Review */
-.msg-review-header {
+.review-header {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 4px;
 }
 
-.msg-review-count {
-  font-size: 12px;
-  font-weight: 500;
+.score-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 8px;
 }
 
-.msg-review-count.critical { color: #ff4d4f; }
-.msg-review-count.major { color: #fa8c16; }
+.score-badge.high { background: var(--success-bg); color: var(--success); }
+.score-badge.mid  { background: var(--warning-bg); color: var(--warning); }
+.score-badge.low  { background: var(--danger-bg); color: var(--danger); }
 
-/* Theme colors */
-.msg-thought {
-  background: #f0f5ff;
-  color: #1d39c4;
+.issue-count {
+  font-size: 11px;
+  font-weight: 600;
 }
-.msg-thought .msg-icon { color: #1890ff; }
-.msg-thought .msg-expand-btn { color: #1890ff; }
 
-.msg-phase {
-  background: #f6ffed;
-  color: #135200;
-}
-.msg-phase .msg-icon { color: #52c41a; }
+.issue-count.critical { color: var(--danger); }
+.issue-count.major { color: var(--warning); }
 
-.msg-search-progress {
-  background: #fffbe6;
-  color: #874d00;
-}
-.msg-search-progress .msg-icon { color: #fa8c16; }
-.msg-search-progress .msg-expand-btn { color: #fa8c16; }
-
-.msg-search-results {
-  background: #fff7e6;
-  color: #874d00;
-}
-.msg-search-results .msg-icon { color: #fa8c16; }
-
-.msg-outline {
-  background: #f6ffed;
-  color: #135200;
-}
-.msg-outline .msg-icon { color: #52c41a; }
-
-.msg-chart {
-  background: #f9f0ff;
-  color: #531dab;
-}
-.msg-chart .msg-icon { color: #722ed1; }
-
-.msg-review {
-  background: #e6fffb;
-  color: #006d75;
-}
-.msg-review .msg-icon { color: #13c2c2; }
-.msg-review .msg-expand-btn { color: #13c2c2; }
-
-.msg-warning {
-  background: #fffbe6;
-  color: #874d00;
-}
-.msg-warning .msg-icon { color: #faad14; }
-
-.msg-error {
-  background: #fff2f0;
-  color: #a8071a;
-}
-.msg-error .msg-icon { color: #ff4d4f; }
-
+/* Theme — very subtle tints */
+.msg-thought { background: #f8faff; border-left-color: #1f6feb; }
+.msg-phase { background: #f3fbf5; border-left-color: #2ea043; }
+.msg-search-progress { background: #fffcf0; border-left-color: #d29922; }
+.msg-search-results { background: #fffcf0; border-left-color: #d29922; }
+.msg-outline { background: #f3fbf5; border-left-color: #2ea043; }
+.msg-chart { background: #f9f5ff; border-left-color: #8957e5; }
+.msg-review { background: #f0faf8; border-left-color: #3fb9a6; }
+.msg-warning { background: #fffcf0; border-left-color: #d29922; }
+.msg-error { background: #fff5f4; border-left-color: #cf222e; }
 .msg-complete {
-  background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%);
-  color: #135200;
-  border: 1px solid #b7eb8f;
+  background: linear-gradient(135deg, #f3fbf5 0%, #e8f8eb 100%);
+  border-left-color: #2ea043;
+  border: 1px solid rgba(46, 160, 67, 0.15);
 }
-.msg-complete .msg-icon { color: #52c41a; }
-
-.msg-default {
-  background: #fafafa;
-  color: #666;
-}
-.msg-default .msg-expand-btn { color: #999; }
+.msg-default { background: #fafafa; border-left-color: #d0d7de; }
 </style>

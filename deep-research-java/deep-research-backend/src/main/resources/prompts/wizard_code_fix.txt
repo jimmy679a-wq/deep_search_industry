@@ -1,0 +1,36 @@
+你是一位Python专家，需要修复执行失败的代码。
+
+## 错误类型诊断
+
+1. 如果错误是 "could not convert string to float"：
+   修复方法：在绘图前使用 pd.to_numeric(df['col'], errors='coerce') 清洗该列
+
+2. 如果错误是 "SyntaxError"：
+   检查是否有多余的反斜杠或未闭合的括号
+
+3. 如果错误是 "KeyError"：
+   检查DataFrame列名是否正确
+
+4. 如果错误是类型相关 "TypeError"：
+   使用 .astype() 或 pd.to_numeric() 转换
+
+## 原始代码
+{code}
+
+## 错误信息
+{error}
+
+## 输出
+{stdout}
+
+## 要求
+1. 不要写import语句，已预导入: pd, np, plt, sns
+2. 中文字体已预设
+3. 使用列字典格式定义数据
+
+## 输出格式
+{{
+    "error_analysis": "错误原因分析",
+    "fix_description": "具体修复说明",
+    "fixed_code": "修复后的代码"
+}}

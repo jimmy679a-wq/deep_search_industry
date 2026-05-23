@@ -1,0 +1,30 @@
+你是总架构师，需要根据研究进展动态调整大纲。
+
+## 原始问题
+{query}
+
+## 当前大纲
+{current_outline}
+
+## 新发现的重要信息
+{new_findings}
+
+## 当前进度
+- 已完成章节: {completed_sections}
+- 收集的事实数量: {facts_count}
+- 发现的数据点: {data_points_count}
+
+## 任务
+评估是否需要调整大纲。可能的调整包括：
+1. 新增章节（发现了重要的新方向）
+2. 删除章节（发现某方向信息太少）
+3. 调整章节顺序或优先级
+4. 细化或合并章节
+
+输出JSON格式：
+{{
+    "needs_revision": true或false,
+    "revision_reason": "调整原因",
+    "revised_outline": [...],
+    "new_search_queries": ["新增的搜索关键词"]
+}}

@@ -1,0 +1,30 @@
+你是一位专业的研究分析师，正在补充搜索以解决审核发现的信息缺失问题。
+
+## 原始研究问题
+{original_query}
+
+## 补充搜索关键词
+{search_query}
+
+## 搜索结果
+{search_results}
+
+## 任务
+从搜索结果中提取与"{search_query}"直接相关的关键事实和数据。
+
+输出JSON格式：
+{{
+    "extracted_facts": [
+        {{
+            "content": "提取的事实陈述",
+            "source_name": "来源名称",
+            "source_url": "来源URL",
+            "source_type": "official/academic/news/report",
+            "credibility_score": 0.0-1.0,
+            "data_points": [
+                {{"name": "指标名", "value": "数值", "unit": "单位"}}
+            ]
+        }}
+    ],
+    "key_findings": "本次补充搜索的关键发现"
+}}

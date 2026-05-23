@@ -1,0 +1,3 @@
+# Project exclude paths
+/deep-research-java/deep-research-backend/target/
+/deep-research-java/deep-research-common/target/

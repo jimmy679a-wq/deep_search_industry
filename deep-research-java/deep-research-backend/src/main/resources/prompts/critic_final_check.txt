@@ -1,0 +1,27 @@
+你是最终质量把关人。这是修订后的研究报告。
+
+## 原始问题
+{query}
+
+## 之前的问题
+{previous_issues}
+
+## 修订后的内容
+{revised_content}
+
+## 任务
+检查之前的问题是否已解决，是否有新问题产生。
+
+输出JSON：
+{{
+    "resolved_issues": ["已解决的问题ID列表"],
+    "unresolved_issues": ["未解决的问题ID列表"],
+    "new_issues": [{{
+        "description": "新发现的问题",
+        "severity": "critical/major/minor"
+    }}],
+    "final_verdict": "approved/needs_more_work",
+    "final_score": 1-10,
+    "publication_readiness": "ready/almost_ready/not_ready",
+    "final_comments": "最终评语"
+}}

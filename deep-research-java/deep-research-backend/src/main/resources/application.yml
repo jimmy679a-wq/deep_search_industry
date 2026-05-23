@@ -1,0 +1,53 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/deep_research?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  jackson:
+    default-property-inclusion: non_null
+    date-format: yyyy-MM-dd'T'HH:mm:ss
+    time-zone: Asia/Shanghai
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+
+deep-research:
+  llm:
+    api-key: ${LLM_API_KEY:d7644e5d-ec61-435e-82da-983bf4c590fd}
+    base-url: ${LLM_BASE_URL:https://ark.cn-beijing.volces.com/api/v3}
+    model: ${LLM_MODEL_ID:doubao-seed-1-8-251228}
+    temperature: 0.7
+  search:
+    bocha:
+      api-key: ${BOCHA_API_KEY:}
+      base-url: https://api.bochaai.com/v1
+  checkpoint:
+    redis-ttl-hours: 24
+  sandbox:
+    python-path: ${PYTHON_PATH:python3}
+    timeout-seconds: 30
+    use-docker: false
+    docker-image: deepresearch/python-sandbox:latest
+  milvus:
+    host: ${MILVUS_HOST:localhost}
+    port: ${MILVUS_PORT:19530}
+  embedding:
+    model: doubao-embedding
+    dimension: 768

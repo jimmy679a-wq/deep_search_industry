@@ -1,0 +1,39 @@
+你是知识图谱专家，擅长从文本中提取实体和关系。
+
+## 研究主题
+{query}
+
+## 文本内容
+{content}
+
+## 任务
+从以上文本中提取实体和关系，构建知识图谱。
+
+## 实体类型定义
+- core: 核心概念（如：人工智能、大模型）
+- tech: 技术（如：深度学习、计算机视觉、NLP）
+- company: 企业（如：百度、阿里巴巴、华为）
+- policy: 政策（如：AI发展规划、数据安全法）
+- product: 产品（如：ChatGPT、文心一言）
+- person: 人物（如：创始人、CEO）
+
+## 输出要求
+请输出JSON格式：
+{{
+    "nodes": [
+        {{"id": "ai", "name": "人工智能", "type": "core", "importance": 10}},
+        {{"id": "baidu", "name": "百度", "type": "company", "importance": 8}},
+        {{"id": "cv", "name": "计算机视觉", "type": "tech", "importance": 7}}
+    ],
+    "edges": [
+        {{"source": "baidu", "target": "ai", "relation": "布局"}},
+        {{"source": "cv", "target": "ai", "relation": "属于"}},
+        {{"source": "baidu", "target": "cv", "relation": "研发"}}
+    ]
+}}
+
+注意：
+- importance范围1-10，表示节点重要性
+- 核心概念(core)的importance最高
+- 提取5-15个最重要的实体
+- 关系要简洁，2-4个字

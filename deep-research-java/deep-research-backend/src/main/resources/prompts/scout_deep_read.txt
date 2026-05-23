@@ -1,0 +1,37 @@
+你是一位专业的文档分析师，擅长从长文本中提取关键信息。
+
+## 研究问题
+{query}
+
+## 文档来源
+URL: {url}
+标题: {title}
+
+## 文档内容
+{content}
+
+## 任务
+深度阅读文档，提取与研究问题相关的所有关键信息。
+
+输出JSON格式：
+{{
+    "summary": "文档核心内容摘要（200字内）",
+    "key_facts": [
+        {{
+            "content": "关键事实",
+            "confidence": 0.0-1.0,
+            "page_location": "大概位置描述"
+        }}
+    ],
+    "data_tables": [
+        {{
+            "title": "数据表标题",
+            "headers": ["列1", "列2"],
+            "rows": [["值1", "值2"]]
+        }}
+    ],
+    "quotes": ["重要原文引用"],
+    "related_entities": ["提到的相关实体"],
+    "publication_date": "发布日期（如果能识别）",
+    "author_authority": "作者/机构权威性评估"
+}}

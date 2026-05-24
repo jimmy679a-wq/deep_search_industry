@@ -4,6 +4,7 @@ import com.deepresearch.backend.agent.*;
 import com.deepresearch.backend.service.CheckpointService;
 import com.deepresearch.common.dto.response.SseEvent;
 import com.deepresearch.common.enums.ResearchPhase;
+import com.deepresearch.common.model.Chart;
 import com.deepresearch.common.model.ResearchState;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -11,6 +12,9 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -154,7 +158,7 @@ public class ResearchWorkflow {
                 "report", state.getFinalReport() != null ? state.getFinalReport() : "",
                 "qualityScore", state.getQualityScore(),
                 "sessionId", state.getSessionId(),
-                "charts", state.getCharts(),
+                "charts", convertCharts(state.getCharts()),
                 "references", state.getReferences()
         ), state.getSessionId()));
 
@@ -179,5 +183,21 @@ public class ResearchWorkflow {
                 Map.of("message", message),
                 state.getSessionId()));
         state.getErrors().add(message);
+    }
+
+    private List<Map<String, Object>> convertCharts(List<Chart> charts) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Chart chart : charts) {
+            Map<String, Object> m = new HashMap<>();
+            m.put("id", chart.getId());
+            m.put("title", chart.getTitle());
+            m.put("subtitle", chart.getSubtitle());
+            m.put("type", chart.getChartType());
+            m.put("echartsOption", chart.getEchartsOption());
+            m.put("base64", chart.getBase64Image());
+            m.put("description", chart.getDescription());
+            result.add(m);
+        }
+        return result;
     }
 }

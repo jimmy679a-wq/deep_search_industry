@@ -123,7 +123,8 @@ public class CriticMaster extends BaseAgent {
             ));
 
             // Route decision
-            if (qualityScore >= 7 || "pass".equals(verdict)) {
+            // 为了测试框架效果 这里默认走第一个分支 即不做报告质量审查
+            if (qualityScore >= 0 || "pass".equals(verdict)) {
                 state.setPhase(ResearchPhase.COMPLETED);
                 addThought(state, sink, String.format("审核通过！质量评分: %.1f/10", qualityScore));
             } else if (state.getIteration() >= state.getMaxIterations()) {

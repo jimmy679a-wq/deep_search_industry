@@ -78,6 +78,15 @@
                 <DatabaseOutlined />
                 <span>知识库</span>
               </label>
+              <a-select
+                v-if="searchLocal"
+                v-model:value="selectedKbId"
+                :options="kbOptions"
+                placeholder="选择知识库"
+                size="small"
+                class="kb-select"
+                :disabled="store.isRunning"
+              />
             </div>
             <div class="query-actions">
               <span class="char-count">{{ inputQuery.length }}/500</span>
@@ -147,13 +156,33 @@
           <div v-if="store.finalReport" class="report-wrap">
             <div class="report-title-bar">
               <h2 class="report-title">{{ store.query }}</h2>
-              <div v-if="store.qualityScore" class="quality-pill" :class="scoreClass(store.qualityScore)">
-                <SafetyCertificateOutlined />
-                {{ store.qualityScore }}/10
+              <div class="report-actions">
+                <a-dropdown trigger="click">
+                  <a-button size="small" class="export-btn">
+                    <DownloadOutlined />
+                    导出
+                  </a-button>
+                  <template #overlay>
+                    <a-menu @click="({ key }: any) => key === 'pdf' ? handleExportPdf() : handleExportMd()">
+                      <a-menu-item key="pdf">
+                        <FilePdfOutlined />
+                        导出 PDF
+                      </a-menu-item>
+                      <a-menu-item key="md">
+                        <FileMarkdownOutlined />
+                        导出 Markdown
+                      </a-menu-item>
+                    </a-menu>
+                  </template>
+                </a-dropdown>
+                <div v-if="store.qualityScore" class="quality-pill" :class="scoreClass(store.qualityScore)">
+                  <SafetyCertificateOutlined />
+                  {{ store.qualityScore }}/10
+                </div>
               </div>
             </div>
             <div class="report-divider"></div>
-            <MarkdownReport :content="store.finalReport" />
+            <MarkdownReport ref="reportRef" :content="store.finalReport" />
           </div>
           <div v-else-if="!store.isRunning" class="empty-void">
             <div class="empty-art">
@@ -218,25 +247,34 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useResearchStore } from '../stores/research'
+import { useKnowledgeStore } from '../stores/knowledge'
 import {
   RadarChartOutlined, DatabaseOutlined, HistoryOutlined, LogoutOutlined,
   BulbOutlined, GlobalOutlined, PlayCircleOutlined, PauseCircleOutlined,
   FileTextOutlined, BarChartOutlined, ShareAltOutlined,
-  SafetyCertificateOutlined
+  SafetyCertificateOutlined, DownloadOutlined, FilePdfOutlined, FileMarkdownOutlined
 } from '@ant-design/icons-vue'
 import MessageList from '../components/research/MessageList.vue'
 import MarkdownReport from '../components/research/MarkdownReport.vue'
 import ChartRenderer from '../components/research/ChartRenderer.vue'
 import SearchResultCard from '../components/research/SearchResultCard.vue'
+import { exportMarkdown, exportPdf } from '../utils/export'
 
 const router = useRouter()
 const authStore = useAuthStore()
 const store = useResearchStore()
+const knowledgeStore = useKnowledgeStore()
 
 const inputQuery = ref('')
 const searchWeb = ref(true)
 const searchLocal = ref(false)
+const selectedKbId = ref<number | null>(null)
 const rightTab = ref('report')
+const reportRef = ref<InstanceType<typeof MarkdownReport>>()
+
+const kbOptions = computed(() =>
+  knowledgeStore.knowledgeBases.map(kb => ({ label: kb.name, value: kb.id }))
+)
 
 const phaseSteps = ['规划', '搜索', '分析', '撰写', '审核', '完成']
 
@@ -260,9 +298,24 @@ function scoreClass(score: number) {
   return 'score-low'
 }
 
+function getExportFilename() {
+  const q = store.query.slice(0, 30).replace(/[\\/:*?"<>|]/g, '')
+  return q || '研究报告'
+}
+
+function handleExportMd() {
+  exportMarkdown(store.finalReport, getExportFilename())
+}
+
+function handleExportPdf() {
+  const el = reportRef.value?.el
+  if (el) exportPdf(el, getExportFilename())
+}
+
 function startResearch() {
   if (!inputQuery.value.trim()) return
-  store.startResearch(inputQuery.value.trim(), searchWeb.value, searchLocal.value)
+  store.startResearch(inputQuery.value.trim(), searchWeb.value, searchLocal.value,
+    searchLocal.value ? selectedKbId.value : undefined)
   rightTab.value = 'report'
 }
 
@@ -271,7 +324,15 @@ function handleLogout() {
   router.push('/login')
 }
 
-onMounted(() => { authStore.fetchUser() })
+onMounted(() => {
+  authStore.fetchUser()
+  knowledgeStore.fetchList()
+  const sid = router.currentRoute.value.query.sessionId as string
+  if (sid) {
+    store.loadSession(sid)
+    rightTab.value = 'report'
+  }
+})
 </script>
 
 <style scoped>
@@ -520,11 +581,14 @@ onMounted(() => { authStore.fetchUser() })
   justify-content: space-between;
   align-items: center;
   margin-top: 10px;
+  gap: 8px;
 }
 
 .query-options {
   display: flex;
   gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
 }
 
 .option-toggle {
@@ -550,6 +614,26 @@ onMounted(() => { authStore.fetchUser() })
 }
 
 .option-toggle .anticon { font-size: 12px; }
+
+.kb-select {
+  width: 160px;
+  margin-left: 2px;
+}
+
+.query-options :deep(.kb-select .ant-select-selector) {
+  border-radius: 20px !important;
+  font-size: 12px;
+  height: 28px !important;
+  line-height: 28px !important;
+}
+
+.query-options :deep(.kb-select .ant-select-selection-item) {
+  line-height: 28px !important;
+}
+
+.query-options :deep(.kb-select .ant-select-selection-placeholder) {
+  line-height: 28px !important;
+}
 
 .query-actions {
   display: flex;
@@ -770,6 +854,27 @@ onMounted(() => { authStore.fetchUser() })
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+.report-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-quiet);
+  border-color: var(--border);
+}
+
+.export-btn:hover {
+  color: var(--text-hero);
+  border-color: var(--ink);
 }
 
 .report-title {

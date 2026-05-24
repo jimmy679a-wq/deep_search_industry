@@ -21,6 +21,7 @@ public class ResearchState {
     // ── Search flags ──────────────────────────────────────
     private boolean searchWeb = true;
     private boolean searchLocal = false;
+    private Long selectedKbId;
 
     // ── Planning ──────────────────────────────────────────
     private List<Section> outline = new ArrayList<>();

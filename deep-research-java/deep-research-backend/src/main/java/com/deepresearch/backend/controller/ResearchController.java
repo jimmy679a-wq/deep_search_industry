@@ -7,6 +7,7 @@ import com.deepresearch.backend.workflow.ResearchWorkflow;
 import com.deepresearch.common.dto.request.ResearchStartRequest;
 import com.deepresearch.common.dto.response.SseEvent;
 import com.deepresearch.common.enums.ResearchPhase;
+import com.deepresearch.common.model.Chart;
 import com.deepresearch.common.model.ResearchState;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -17,8 +18,8 @@ import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 
 import java.time.LocalDateTime;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
@@ -43,6 +44,7 @@ public class ResearchController {
         state.setSessionId(sessionId);
         state.setSearchWeb(request.isSearchWeb());
         state.setSearchLocal(request.isSearchLocal());
+        state.setSelectedKbId(request.getSelectedKbId());
         state.setPhase(ResearchPhase.INIT);
         state.setMaxIterations(3);
 
@@ -93,7 +95,10 @@ public class ResearchController {
     public Flux<SseEvent> resumeResearch(@PathVariable("sessionId") String sessionId) {
         ResearchState state = checkpointService.restore(sessionId);
         if (state == null) {
-            return Flux.error(new IllegalArgumentException("未找到检查点: " + sessionId));
+            log.warn("No checkpoint found for session {}", sessionId);
+            return Flux.just(
+                new SseEvent("error", Map.of("message", "未找到该会话的检查点，可能已过期或已完成"), sessionId)
+            );
         }
 
         log.info("Resuming research session {} from phase {}", sessionId, state.getPhase());
@@ -120,6 +125,57 @@ public class ResearchController {
                 "chartsCount", state.getCharts().size(),
                 "hasReport", state.getFinalReport() != null
         ));
+    }
+
+    /**
+     * Load a completed/cancelled session's report data for viewing.
+     */
+    @GetMapping("/load/{sessionId}")
+    public ResponseEntity<Map<String, Object>> loadSession(@PathVariable("sessionId") String sessionId) {
+        // Try checkpoint first
+        ResearchState state = checkpointService.restore(sessionId);
+        if (state != null && state.getFinalReport() != null) {
+            return ResponseEntity.ok(buildSessionResponse(state));
+        }
+
+        // No checkpoint or no report — return session info with empty data
+        Session session = sessionMapper.selectById(sessionId);
+        if (session == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.ok(Map.of(
+                "sessionId", session.getId(),
+                "query", session.getQuery() != null ? session.getQuery() : "",
+                "status", session.getStatus() != null ? session.getStatus() : "",
+                "finalReport", "",
+                "charts", List.of(),
+                "qualityScore", 0,
+                "references", List.of()
+        ));
+    }
+
+    private Map<String, Object> buildSessionResponse(ResearchState state) {
+        List<Map<String, Object>> charts = state.getCharts().stream().map(c -> {
+            Map<String, Object> m = new HashMap<>();
+            m.put("id", c.getId());
+            m.put("title", c.getTitle());
+            m.put("subtitle", c.getSubtitle());
+            m.put("type", c.getChartType());
+            m.put("echartsOption", c.getEchartsOption());
+            m.put("base64", c.getBase64Image());
+            m.put("description", c.getDescription());
+            return m;
+        }).collect(Collectors.toList());
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("sessionId", state.getSessionId());
+        result.put("query", state.getQuery());
+        result.put("finalReport", state.getFinalReport());
+        result.put("charts", charts);
+        result.put("qualityScore", state.getQualityScore());
+        result.put("references", state.getReferences());
+        return result;
     }
 
     /**

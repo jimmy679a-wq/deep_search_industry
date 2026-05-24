@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { postSse } from '../utils/sse'
+import api from '../api'
 
 export interface Message {
   id: string
@@ -41,7 +42,7 @@ export const useResearchStore = defineStore('research', () => {
   const error = ref('')
   let abortFn: (() => void) | null = null
 
-  function startResearch(searchQuery: string, searchWeb = true, searchLocal = false) {
+  function startResearch(searchQuery: string, searchWeb = true, searchLocal = false, selectedKbId?: number | null) {
     reset()
     query.value = searchQuery
     isRunning.value = true
@@ -50,7 +51,8 @@ export const useResearchStore = defineStore('research', () => {
     abortFn = postSse('/api/research/start', {
       query: searchQuery,
       searchWeb,
-      searchLocal
+      searchLocal,
+      selectedKbId: selectedKbId || null
     }, {
       onEvent(event, data) {
         handleEvent(event, data)
@@ -125,6 +127,29 @@ export const useResearchStore = defineStore('research', () => {
     }
   }
 
+  async function loadSession(sid: string) {
+    reset()
+    sessionId.value = sid
+    isRunning.value = true
+    error.value = ''
+    try {
+      const { data } = await api.get(`/research/load/${sid}`)
+      query.value = data.query || ''
+      finalReport.value = data.finalReport || ''
+      qualityScore.value = data.qualityScore || 0
+      if (data.charts) {
+        charts.value = data.charts
+      }
+      if (data.references) {
+        // references are not shown in UI currently but kept for future use
+      }
+    } catch (e: any) {
+      error.value = e.response?.data?.message || '加载会话数据失败'
+    } finally {
+      isRunning.value = false
+    }
+  }
+
   function cancelResearch() {
     if (sessionId.value) {
       fetch(`/api/research/cancel/${sessionId.value}`, {
@@ -155,6 +180,6 @@ export const useResearchStore = defineStore('research', () => {
   return {
     sessionId, query, phase, iteration, messages, searchResults, charts,
     finalReport, qualityScore, isRunning, error,
-    startResearch, resumeResearch, cancelResearch, reset
+    startResearch, resumeResearch, loadSession, cancelResearch, reset
   }
 })

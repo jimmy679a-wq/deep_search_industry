@@ -147,7 +147,8 @@ public class VectorSearchService {
                     .withVectorFieldName("embedding")
                     .withTopK(topK)
                     .withMetricType(MetricType.COSINE)
-                    .withParams("{\"nprobe\":16}");
+                    .withParams("{\"nprobe\":16}")
+                    .withOutFields(List.of("id", "doc_id", "kb_id", "text"));
 
             if (kbId != null) {
                 builder.withExpr("kb_id == " + kbId);
@@ -162,13 +163,13 @@ public class VectorSearchService {
             SearchResultsWrapper wrapper = new SearchResultsWrapper(searchR.getData().getResults());
             List<SearchResult> results = new ArrayList<>();
 
-            for (QueryResultsWrapper.RowRecord row : wrapper.getRowRecords()) {
+            for (SearchResultsWrapper.IDScore hit : wrapper.getIDScore(0)) {
                 SearchResult sr = new SearchResult();
-                sr.id = row.get("id") != null ? ((Number) row.get("id")).longValue() : 0;
-                sr.text = (String) row.get("text");
-                sr.docId = row.get("doc_id") != null ? ((Number) row.get("doc_id")).longValue() : 0;
-                sr.kbId = row.get("kb_id") != null ? ((Number) row.get("kb_id")).longValue() : 0;
-                sr.score = row.get("score") != null ? ((Number) row.get("score")).floatValue() : 0f;
+                sr.id = hit.getLongID();
+                sr.score = hit.getScore();
+                sr.text = hit.get("text") != null ? String.valueOf(hit.get("text")) : "";
+                sr.docId = hit.get("doc_id") != null ? ((Number) hit.get("doc_id")).longValue() : 0;
+                sr.kbId = hit.get("kb_id") != null ? ((Number) hit.get("kb_id")).longValue() : 0;
                 results.add(sr);
             }
             return results;

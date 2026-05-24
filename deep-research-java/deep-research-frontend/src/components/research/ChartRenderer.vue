@@ -9,7 +9,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import * as echarts from 'echarts'
 
 const props = defineProps<{
@@ -25,29 +25,40 @@ const props = defineProps<{
 
 const chartRef = ref<HTMLElement>()
 let chartInstance: echarts.ECharts | null = null
+let observer: ResizeObserver | null = null
 
 function initChart() {
   if (!chartRef.value || !props.chart.echartsOption) return
+  if (chartRef.value.clientWidth === 0) return
+  if (chartInstance) chartInstance.dispose()
   chartInstance = echarts.init(chartRef.value)
   chartInstance.setOption(props.chart.echartsOption)
 }
 
 onMounted(() => {
   if (props.chart.echartsOption) {
-    initChart()
+    nextTick(() => initChart())
+    // Retry when container becomes visible (handles v-show)
+    observer = new ResizeObserver(() => {
+      if (!chartInstance && chartRef.value?.clientWidth) {
+        initChart()
+      } else {
+        chartInstance?.resize()
+      }
+    })
+    if (chartRef.value) observer.observe(chartRef.value)
     window.addEventListener('resize', () => chartInstance?.resize())
   }
 })
 
 watch(() => props.chart.echartsOption, () => {
-  if (chartInstance && props.chart.echartsOption) {
-    chartInstance.setOption(props.chart.echartsOption)
-  } else if (props.chart.echartsOption) {
-    initChart()
+  if (props.chart.echartsOption) {
+    nextTick(() => initChart())
   }
 })
 
 onUnmounted(() => {
+  observer?.disconnect()
   chartInstance?.dispose()
 })
 </script>

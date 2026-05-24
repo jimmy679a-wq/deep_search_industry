@@ -7,4 +7,5 @@ public class ResearchStartRequest {
     private String query;
     private boolean searchWeb = true;
     private boolean searchLocal = false;
+    private Long selectedKbId;
 }

@@ -1,6 +1,8 @@
 package com.deepresearch.backend.agent;
 
+import com.deepresearch.backend.service.KnowledgeService;
 import com.deepresearch.backend.service.SearchService;
+import com.deepresearch.backend.service.VectorSearchService;
 import com.deepresearch.backend.service.WebContentService;
 import com.deepresearch.backend.util.PromptLoader;
 import com.deepresearch.common.dto.response.SseEvent;
@@ -24,12 +26,15 @@ public class DeepScout extends BaseAgent {
     private static final ObjectMapper objectMapper = new ObjectMapper();
     private final SearchService searchService;
     private final WebContentService webContentService;
+    private final KnowledgeService knowledgeService;
     private Set<String> seenFingerprints;
 
-    public DeepScout(ChatLanguageModel chatModel, SearchService searchService, WebContentService webContentService) {
+    public DeepScout(ChatLanguageModel chatModel, SearchService searchService,
+                     WebContentService webContentService, KnowledgeService knowledgeService) {
         super(chatModel);
         this.searchService = searchService;
         this.webContentService = webContentService;
+        this.knowledgeService = knowledgeService;
     }
 
     @Override
@@ -79,7 +84,10 @@ public class DeepScout extends BaseAgent {
 
         addThought(state, sink, "正在研究章节: " + sectionTitle);
 
+        boolean useKb = state.isSearchLocal() && state.getSelectedKbId() != null;
+        boolean useWeb = state.isSearchWeb();
         List<SearchService.SearchResult> allResults = new ArrayList<>();
+        StringBuilder fullContent = new StringBuilder();
 
         for (int i = 0; i < searchQueries.size(); i++) {
             String query = searchQueries.get(i);
@@ -91,41 +99,73 @@ public class DeepScout extends BaseAgent {
                 "progress", (i + 1) + "/" + searchQueries.size()
             ));
 
-            List<SearchService.SearchResult> results = searchService.search(query, 5);
-            allResults.addAll(results);
+            // Knowledge base search
+            if (useKb) {
+                List<VectorSearchService.SearchResult> kbResults = knowledgeService.search(
+                    state.getSelectedKbId(), query, 5);
+                for (VectorSearchService.SearchResult kr : kbResults) {
+                    SearchService.SearchResult sr = new SearchService.SearchResult();
+                    sr.setTitle("知识库片段 #" + kr.docId);
+                    sr.setUrl("");
+                    sr.setSnippet(kr.text);
+                    sr.setSummary(kr.text.length() > 200 ? kr.text.substring(0, 200) : kr.text);
+                    sr.setSiteName("知识库 (score: " + String.format("%.2f", kr.score) + ")");
+                    sr.setDate("");
+                    allResults.add(sr);
+                    fullContent.append("来源: 知识库文档 #").append(kr.docId).append("\n");
+                    fullContent.append(kr.text, 0, Math.min(kr.text.length(), 3000)).append("\n\n");
+                }
+                if (!kbResults.isEmpty()) {
+                    addMessage(state, sink, "search_results", Map.of(
+                        "results", kbResults.stream().limit(5).map(r -> {
+                            Map<String, Object> m = new HashMap<>();
+                            m.put("id", "sr_" + UUID.randomUUID().toString().substring(0, 6));
+                            m.put("title", "知识库片段 #" + r.docId);
+                            m.put("source", "知识库 (score: " + String.format("%.2f", r.score) + ")");
+                            m.put("url", "");
+                            m.put("snippet", r.text.length() > 150 ? r.text.substring(0, 150) : r.text);
+                            m.put("date", "");
+                            return m;
+                        }).collect(Collectors.toList()),
+                        "isIncremental", true,
+                        "searchType", "kb"
+                    ));
+                }
+            }
 
-            if (!results.isEmpty()) {
-                List<Map<String, Object>> searchResultsForUI = results.stream()
-                    .limit(5)
-                    .map(r -> {
-                        Map<String, Object> m = new HashMap<>();
-                        m.put("id", "sr_" + UUID.randomUUID().toString().substring(0, 6));
-                        m.put("title", r.getTitle() != null ? r.getTitle().substring(0, Math.min(r.getTitle().length(), 80)) : "");
-                        m.put("source", r.getSiteName() != null ? r.getSiteName() : "未知来源");
-                        m.put("url", r.getUrl() != null ? r.getUrl() : "");
-                        m.put("snippet", r.getSummary() != null ? r.getSummary() : (r.getSnippet() != null ? r.getSnippet() : ""));
-                        m.put("date", r.getDate() != null ? r.getDate() : "");
-                        return m;
-                    })
-                    .collect(Collectors.toList());
-
-                addMessage(state, sink, "search_results", Map.of(
-                    "results", searchResultsForUI,
-                    "isIncremental", true,
-                    "searchType", "web"
-                ));
+            // Web search
+            if (useWeb) {
+                List<SearchService.SearchResult> results = searchService.search(query, 5);
+                allResults.addAll(results);
+                if (!results.isEmpty()) {
+                    addMessage(state, sink, "search_results", Map.of(
+                        "results", results.stream().limit(5).map(r -> {
+                            Map<String, Object> m = new HashMap<>();
+                            m.put("id", "sr_" + UUID.randomUUID().toString().substring(0, 6));
+                            m.put("title", r.getTitle() != null ? r.getTitle().substring(0, Math.min(r.getTitle().length(), 80)) : "");
+                            m.put("source", r.getSiteName() != null ? r.getSiteName() : "未知来源");
+                            m.put("url", r.getUrl() != null ? r.getUrl() : "");
+                            m.put("snippet", r.getSummary() != null ? r.getSummary() : (r.getSnippet() != null ? r.getSnippet() : ""));
+                            m.put("date", r.getDate() != null ? r.getDate() : "");
+                            return m;
+                        }).collect(Collectors.toList()),
+                        "isIncremental", true,
+                        "searchType", "web"
+                    ));
+                }
             }
         }
 
-        // Deep read top results
-        StringBuilder fullContent = new StringBuilder();
-        for (SearchService.SearchResult r : allResults.stream().limit(3).collect(Collectors.toList())) {
-            if (r.getUrl() != null && !r.getUrl().isBlank()) {
-                String content = webContentService.extractContent(r.getUrl());
-                if (!content.isBlank()) {
-                    fullContent.append("来源: ").append(r.getTitle()).append("\n");
-                    fullContent.append("URL: ").append(r.getUrl()).append("\n");
-                    fullContent.append(content, 0, Math.min(content.length(), 3000)).append("\n\n");
+        // Deep read top web results (skip for KB since chunks already contain full text)
+        if (useWeb) {
+            for (SearchService.SearchResult r : allResults.stream().limit(3).collect(Collectors.toList())) {
+                if (r.getUrl() != null && !r.getUrl().isBlank()) {
+                    String content = webContentService.extractContent(r.getUrl());
+                    if (!content.isBlank()) {
+                        fullContent.append("来源: ").append(r.getTitle()).append("\n");
+                        fullContent.append("URL: ").append(r.getUrl()).append("\n");
+                        fullContent.append(content, 0, Math.min(content.length(), 3000)).append("\n\n");
+                    }
                 }
             }
         }
@@ -298,9 +338,28 @@ public class DeepScout extends BaseAgent {
 
     private void executeDeepSearch(ResearchState state, Sinks.Many<SseEvent> sink,
                                     String sectionId, List<String> queries, String searchType, int depth) {
+        boolean useKb = state.isSearchLocal() && state.getSelectedKbId() != null;
+        boolean useWeb = state.isSearchWeb();
+
         for (String query : queries) {
             try {
-                List<SearchService.SearchResult> results = searchService.search(query, 3);
+                List<SearchService.SearchResult> results = new ArrayList<>();
+                if (useKb) {
+                    List<VectorSearchService.SearchResult> kbResults = knowledgeService.search(
+                        state.getSelectedKbId(), query, 3);
+                    for (VectorSearchService.SearchResult kr : kbResults) {
+                        SearchService.SearchResult sr = new SearchService.SearchResult();
+                        sr.setTitle("知识库片段 #" + kr.docId);
+                        sr.setUrl("");
+                        sr.setSnippet(kr.text);
+                        sr.setSummary(kr.text.length() > 200 ? kr.text.substring(0, 200) : kr.text);
+                        sr.setSiteName("知识库");
+                        results.add(sr);
+                    }
+                }
+                if (useWeb) {
+                    results.addAll(searchService.search(query, 3));
+                }
                 if (results.isEmpty()) continue;
 
                 StringBuilder content = new StringBuilder();
@@ -351,10 +410,28 @@ public class DeepScout extends BaseAgent {
     }
 
     private void executeSupplementarySearch(ResearchState state, Sinks.Many<SseEvent> sink) {
+        boolean useKb = state.isSearchLocal() && state.getSelectedKbId() != null;
+        boolean useWeb = state.isSearchWeb();
         List<String> queries = new ArrayList<>(state.getPendingSearchQueries());
         for (String query : queries) {
             try {
-                List<SearchService.SearchResult> results = searchService.search(query, 5);
+                List<SearchService.SearchResult> results = new ArrayList<>();
+                if (useKb) {
+                    List<VectorSearchService.SearchResult> kbResults = knowledgeService.search(
+                        state.getSelectedKbId(), query, 5);
+                    for (VectorSearchService.SearchResult kr : kbResults) {
+                        SearchService.SearchResult sr = new SearchService.SearchResult();
+                        sr.setTitle("知识库片段 #" + kr.docId);
+                        sr.setUrl("");
+                        sr.setSnippet(kr.text);
+                        sr.setSummary(kr.text.length() > 200 ? kr.text.substring(0, 200) : kr.text);
+                        sr.setSiteName("知识库");
+                        results.add(sr);
+                    }
+                }
+                if (useWeb) {
+                    results.addAll(searchService.search(query, 5));
+                }
                 if (results.isEmpty()) continue;
 
                 String resultsText = results.stream()

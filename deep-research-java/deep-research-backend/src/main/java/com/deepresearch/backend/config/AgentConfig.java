@@ -2,6 +2,7 @@ package com.deepresearch.backend.config;
 
 import com.deepresearch.backend.agent.*;
 import com.deepresearch.backend.service.CodeExecutionService;
+import com.deepresearch.backend.service.KnowledgeService;
 import com.deepresearch.backend.service.SearchService;
 import com.deepresearch.backend.service.WebContentService;
 import dev.langchain4j.model.chat.ChatLanguageModel;
@@ -17,8 +18,9 @@ public class AgentConfig {
     }
 
     @Bean
-    public DeepScout deepScout(ChatLanguageModel chatModel, SearchService searchService, WebContentService webContentService) {
-        return new DeepScout(chatModel, searchService, webContentService);
+    public DeepScout deepScout(ChatLanguageModel chatModel, SearchService searchService,
+                               WebContentService webContentService, KnowledgeService knowledgeService) {
+        return new DeepScout(chatModel, searchService, webContentService, knowledgeService);
     }
 
     @Bean

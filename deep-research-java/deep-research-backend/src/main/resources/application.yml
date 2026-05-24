@@ -32,7 +32,7 @@ deep-research:
   llm:
     api-key: ${LLM_API_KEY:}
     base-url: ${LLM_BASE_URL:https://ark.cn-beijing.volces.com/api/v3}
-    model: ${LLM_MODEL_ID:doubao-seed-1-8-251228}
+    model: ${LLM_MODEL_ID:doubao-seed-2-0-lite-260428}
     temperature: 0.7
   search:
     bocha:

@@ -18,9 +18,21 @@ export interface ChunkInfo {
   text: string
 }
 
+export interface Document {
+  id: number
+  kbId: number
+  filename: string
+  fileType: string
+  fileSize: number
+  chunkCount: number
+  uploadedAt: string
+}
+
 export const useKnowledgeStore = defineStore('knowledge', () => {
   const knowledgeBases = ref<KnowledgeBase[]>([])
   const loading = ref(false)
+  const documents = ref<Document[]>([])
+  const docsLoading = ref(false)
   const chunks = ref<ChunkInfo[]>([])
   const chunksLoading = ref(false)
 
@@ -66,5 +78,24 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     }
   }
 
-  return { knowledgeBases, loading, chunks, chunksLoading, fetchList, create, upload, remove, fetchChunks }
+  async function fetchDocuments(kbId: number) {
+    docsLoading.value = true
+    try {
+      const { data } = await api.get(`/knowledge/${kbId}/documents`)
+      documents.value = data
+    } finally {
+      docsLoading.value = false
+    }
+  }
+
+  async function removeDocument(docId: number, kbId: number) {
+    await api.delete(`/knowledge/document/${docId}`)
+    await fetchDocuments(kbId)
+    await fetchList()
+  }
+
+  return {
+    knowledgeBases, loading, documents, docsLoading, chunks, chunksLoading,
+    fetchList, create, upload, remove, fetchChunks, fetchDocuments, removeDocument
+  }
 })
